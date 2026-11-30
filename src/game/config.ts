@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 
 import * as gameConfig from './GameConfig';
+import { isMobileDevice } from './GameConfig';
 import { GameScene } from './GameScene';
-import { isMobileDevice } from './TiltControls';
 
 function resolveDimensions(): { width: number; height: number } {
   if (!isMobileDevice()) {

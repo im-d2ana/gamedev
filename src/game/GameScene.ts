@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
+import { isMobileDevice } from './GameConfig';
 import { Diamonds } from './Diamonds';
 import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 import { Springs } from './Springs';
-import { isMobileDevice, TiltControls } from './TiltControls';
 
 export class GameScene extends Phaser.Scene {
-  private static tiltWarningShown = false;
+  private static mobileHintShown = false;
 
   private player!: Phaser.GameObjects.Sprite;
   private platforms!: Platforms;
@@ -29,8 +29,7 @@ export class GameScene extends Phaser.Scene {
   private blinkTween: Phaser.Tweens.Tween | null = null;
   private isPaused = false;
   private isMobile = false;
-  private waitingForTiltStart = false;
-  private readonly tiltControls = new TiltControls();
+  private waitingForMobileStart = false;
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private escKey?: Phaser.Input.Keyboard.Key;
   private phase = 1;
@@ -67,7 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.gameOver = false;
     this.isPaused = false;
     this.isMobile = isMobileDevice();
-    this.waitingForTiltStart = false;
+    this.waitingForMobileStart = false;
     this.phase = 1;
     this.lives = config.PLAYER_LIVES;
     this.invulnerable = false;
@@ -89,7 +88,7 @@ export class GameScene extends Phaser.Scene {
 
     this.createClouds(height);
     this.hud = new Hud(this, this.isMobile, () => {
-      if (!this.gameOver && !this.waitingForTiltStart) {
+      if (!this.gameOver && !this.waitingForMobileStart) {
         this.togglePause();
       }
     });
@@ -100,7 +99,6 @@ export class GameScene extends Phaser.Scene {
     this.diamonds = new Diamonds(this);
     this.springs = new Springs(this);
     this.createControls();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tiltControls.stop());
 
     // проверка пружин идёт раньше платформ, чтобы отскок с пружины не перебивался обычным прыжком
     this.physics.add.overlap(
@@ -162,17 +160,16 @@ export class GameScene extends Phaser.Scene {
       this,
     );
 
-    if (this.isMobile) {
-      if (!GameScene.tiltWarningShown) {
-        this.waitingForTiltStart = true;
-        this.physics.world.pause();
-        this.tweens.pauseAll();
-        this.hud.showTiltWarning(() => {
-          void this.enableMobileControls();
-        });
-      } else {
-        this.tiltControls.start();
-      }
+    if (this.isMobile && !GameScene.mobileHintShown) {
+      this.waitingForMobileStart = true;
+      this.physics.world.pause();
+      this.tweens.pauseAll();
+      this.hud.showMobileInstructions(() => {
+        GameScene.mobileHintShown = true;
+        this.waitingForMobileStart = false;
+        this.physics.world.resume();
+        this.tweens.resumeAll();
+      });
     }
   }
 
@@ -181,11 +178,11 @@ export class GameScene extends Phaser.Scene {
     const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
     const escPressed = this.escKey ? Phaser.Input.Keyboard.JustDown(this.escKey) : false;
 
-    if ((pausePressed || escPressed) && !this.gameOver && !this.waitingForTiltStart) {
+    if ((pausePressed || escPressed) && !this.gameOver && !this.waitingForMobileStart) {
       this.togglePause();
     }
 
-    if (this.waitingForTiltStart || this.isPaused || this.gameOver) {
+    if (this.waitingForMobileStart || this.isPaused || this.gameOver) {
       return;
     }
 
@@ -316,25 +313,6 @@ export class GameScene extends Phaser.Scene {
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
   }
 
-  private async enableMobileControls(): Promise<void> {
-    const granted = await this.tiltControls.requestPermission();
-    if (granted) {
-      this.tiltControls.start();
-    } else {
-      this.hud.setStatus('Нет доступа к датчику наклона — касайся краёв экрана');
-      this.time.delayedCall(config.PHASE_BANNER_MS, () => {
-        if (!this.gameOver) {
-          this.hud.setStatus('');
-        }
-      });
-    }
-
-    GameScene.tiltWarningShown = true;
-    this.waitingForTiltStart = false;
-    this.physics.world.resume();
-    this.tweens.resumeAll();
-  }
-
   // движение игрока и прыжки
   private handleMovement(): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
@@ -345,9 +323,7 @@ export class GameScene extends Phaser.Scene {
     } else if (this.cursors?.right.isDown || this.wasd?.right.isDown) {
       direction = 1;
     } else if (this.isMobile) {
-      direction = this.tiltControls.hasPermission
-        ? this.tiltControls.getDirection()
-        : this.touchFallbackDirection();
+      direction = this.touchDirection();
     }
 
     body.setVelocityX(direction * config.PLAYER_SPEED);
@@ -360,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-  private touchFallbackDirection(): number {
+  private touchDirection(): number {
     const pointer = this.input.activePointer;
     if (!pointer.isDown) {
       return 0;

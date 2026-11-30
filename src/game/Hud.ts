@@ -16,11 +16,11 @@ export class Hud {
     const compact = width < 700;
 
     const controlHint = isMobile
-      ? 'Наклоняй телефон влево-вправо — движение'
+      ? 'Удерживай левый или правый край экрана — движение'
       : '← → или A D — движение   |   P или Esc — пауза';
     const jumpHint = isMobile
-      ? 'Попадай на платформы!'
-      : 'Двигайся влево-вправо и попадай на платформы!';
+      ? 'Прыжок автоматический: попадай на платформы!'
+      : 'Прыжок автоматический: двигайся влево-вправо и попадай на платформы!';
 
     scene.add
       .text(width / 2, 20, controlHint, {
@@ -129,7 +129,7 @@ export class Hud {
       .setVisible(false);
   }
 
-  showTiltWarning(onConfirm: () => void): void {
+  showMobileInstructions(onConfirm: () => void): void {
     const { width, height } = this.scene.scale;
     const panelWidth = Math.min(width - 40, 460);
 
@@ -146,7 +146,7 @@ export class Hud {
       .setScrollFactor(0);
 
     const title = this.scene.add
-      .text(width / 2, height / 2 - 78, 'УПРАВЛЕНИЕ НАКЛОНОМ', {
+      .text(width / 2, height / 2 - 78, 'УПРАВЛЕНИЕ НА ТЕЛЕФОНЕ', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '22px',
         fontStyle: 'bold',
@@ -163,7 +163,7 @@ export class Hud {
       .text(
         width / 2,
         height / 2 - 12,
-        'Наклоняй телефон влево и вправо,\nчтобы управлять персонажем.\nПрыжок автоматический!',
+        'Нажимай и удерживай левый\nили правый край экрана, чтобы двигаться.\nПрыжок автоматический!',
         {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '17px',

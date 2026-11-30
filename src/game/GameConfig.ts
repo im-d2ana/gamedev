@@ -5,9 +5,12 @@ export const MOBILE_BASE_WIDTH = 540;
 export const PLAYER_SPEED = 500;
 export const JUMP_SPEED = 520;
 export const SPRITE_SCALE = 2;
-export const TILT_DEADZONE_DEG = 3;
-export const TILT_MAX_ANGLE_DEG = 25;
-export const TILT_SMOOTHING = 0.35;
+
+export function isMobileDevice(): boolean {
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const smallViewport = Math.min(window.innerWidth, window.innerHeight) <= 900;
+  return coarsePointer && (smallViewport || window.innerWidth < window.innerHeight);
+}
 
 export const TILE_SHEET_KEY = 'tiles';
 export const TILE_SIZE = 18;
