@@ -1,34 +1,28 @@
 import Phaser from 'phaser';
-
 import * as config from './GameConfig';
+import { Diamonds } from './Diamonds';
 import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 
 export class GameScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
-
   private platforms!: Platforms;
   private enemies!: Enemies;
+  private diamonds!: Diamonds;
   private hud!: Hud;
-
   private background!: Phaser.GameObjects.TileSprite;
   private clouds: { parts: Phaser.GameObjects.Image[]; factor: number }[] = [];
-
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'left' | 'right', Phaser.Input.Keyboard.Key>;
-
   private score = 0;
   private gameOver = false;
-
   private lives = 0;
   private invulnerable = false;
   private blinkTween: Phaser.Tweens.Tween | null = null;
-
   private isPaused = false;
   private pauseKey!: Phaser.Input.Keyboard.Key;
   private escKey!: Phaser.Input.Keyboard.Key;
-
   private phase = 1;
 
   constructor() {
@@ -80,12 +74,12 @@ export class GameScene extends Phaser.Scene {
       .setTileScale(config.SPRITE_SCALE);
 
     this.createClouds(height);
-
     this.hud = new Hud(this);
 
     this.createPlayer();
     this.platforms = new Platforms(this);
     this.enemies = new Enemies(this);
+    this.diamonds = new Diamonds(this);
     this.createControls();
 
     // сквозное поведение платформ
@@ -110,12 +104,7 @@ export class GameScene extends Phaser.Scene {
         }
         platform.setData('used', true);
 
-        this.score += 1;
-        this.hud.updateScore(this.score);
-
-        if (this.phase === 1 && this.score >= config.PHASE_2_SCORE) {
-          this.startPhase2();
-        }
+        this.addScore(1);
 
         if (platform.getData('disappearing')) {
           this.platforms.scheduleDisappear(platform);
@@ -129,6 +118,14 @@ export class GameScene extends Phaser.Scene {
       this.player,
       this.enemies.group,
       this.hitEnemy,
+      undefined,
+      this,
+    );
+
+    this.physics.add.overlap(
+      this.player,
+      this.diamonds.group,
+      (_player, diamondObject) => this.collectDiamond(diamondObject as Phaser.GameObjects.Sprite),
       undefined,
       this,
     );
@@ -152,16 +149,24 @@ export class GameScene extends Phaser.Scene {
     this.updateCamera();
     this.background.tilePositionY = this.cameras.main.scrollY * config.BACKGROUND_PARALLAX;
     this.updateClouds();
-    this.generatePlatformsAbove();
-    this.platforms.removeBelow(this.removeLimitY());
-    this.enemies.removeBelow(this.removeLimitY());
+
+    const spawnLimit = this.cameras.main.scrollY - config.PLATFORM_SPAWN_MARGIN;
+    const spawnedLevels = this.platforms.generateAbove(spawnLimit, this.phase);
+    for (const level of spawnedLevels) {
+      this.enemies.spawn(level.levelY, level.previousLevelY, level.positions, this.phase);
+      this.diamonds.spawn(level.levelY, level.positions);
+    }
+
+    const removeLimit = this.removeLimitY();
+    this.platforms.removeBelow(removeLimit);
+    this.enemies.removeBelow(removeLimit);
+    this.diamonds.removeBelow(removeLimit);
     this.checkFall();
   }
 
   // облака двигаются медленнее платформ (параллакс), поэтому видно, что игрок набирает высоту
   private createClouds(height: number): void {
     this.clouds = [];
-
     for (let i = 0; i < config.CLOUD_COUNT; i++) {
       const factor = Phaser.Math.FloatBetween(config.CLOUD_PARALLAX_MIN, config.CLOUD_PARALLAX_MAX);
       const frames = [
@@ -169,7 +174,6 @@ export class GameScene extends Phaser.Scene {
         ...new Array<number>(Phaser.Math.Between(1, 3)).fill(config.CLOUD_FRAME_MIDDLE),
         config.CLOUD_FRAME_RIGHT,
       ];
-
       const parts = frames.map((frame) =>
         this.add
           .image(0, 0, config.TILE_SHEET_KEY, frame)
@@ -179,7 +183,6 @@ export class GameScene extends Phaser.Scene {
           .setDepth(-5)
           .setScrollFactor(0, factor),
       );
-
       this.placeCloud(parts, Phaser.Math.Between(0, height));
       this.clouds.push({ parts, factor });
     }
@@ -188,7 +191,6 @@ export class GameScene extends Phaser.Scene {
   private placeCloud(parts: Phaser.GameObjects.Image[], y: number): void {
     const tileSize = config.TILE_SIZE * config.SPRITE_SCALE;
     const x = Phaser.Math.Between(0, this.scale.width - parts.length * tileSize);
-
     parts.forEach((part, index) => part.setPosition(x + index * tileSize, y));
   }
 
@@ -196,13 +198,10 @@ export class GameScene extends Phaser.Scene {
   private updateClouds(): void {
     const camera = this.cameras.main;
     const tileSize = config.TILE_SIZE * config.SPRITE_SCALE;
-
     for (const cloud of this.clouds) {
       const screenY = cloud.parts[0].y - camera.scrollY * cloud.factor;
-
       if (screenY > camera.height) {
         const aboveTop = camera.scrollY * cloud.factor - tileSize;
-
         this.placeCloud(cloud.parts, aboveTop - Phaser.Math.Between(0, config.CLOUD_RESPAWN_RANGE));
       }
     }
@@ -224,22 +223,9 @@ export class GameScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
 
     // размер тела задаётся в пикселях исходного кадра, поэтому делим на масштаб
-    body.setSize(
-      config.PLAYER_SIZE / config.SPRITE_SCALE,
-      config.PLAYER_SIZE / config.SPRITE_SCALE,
-    );
+    body.setSize(config.PLAYER_SIZE / config.SPRITE_SCALE, config.PLAYER_SIZE / config.SPRITE_SCALE);
     body.setAllowGravity(true);
     body.setCollideWorldBounds(false);
-  }
-
-  // генерация новых платформ и спавн врагов на новых уровнях
-  private generatePlatformsAbove(): void {
-    const spawnLimitY = this.cameras.main.scrollY - config.PLATFORM_SPAWN_MARGIN;
-    const spawnedLevels = this.platforms.generateAbove(spawnLimitY, this.phase);
-
-    for (const { levelY, previousLevelY, positions } of spawnedLevels) {
-      this.enemies.spawn(levelY, previousLevelY, positions, this.phase);
-    }
   }
 
   private updateCamera(): void {
@@ -274,11 +260,10 @@ export class GameScene extends Phaser.Scene {
     }) as Record<'left' | 'right', Phaser.Input.Keyboard.Key>;
 
     this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.P);
-
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
   }
 
-  // движение игрока и прыжки.
+  // движение игрока и прыжки
   private handleMovement(): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
 
@@ -301,8 +286,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private checkFall(): void {
-    const bottomLimit =
-      this.cameras.main.scrollY + this.cameras.main.height + config.FALL_DEATH_MARGIN;
+    const bottomLimit = this.cameras.main.scrollY + this.cameras.main.height + config.FALL_DEATH_MARGIN;
 
     if (this.player.y > bottomLimit && this.loseLife('ТЫ УПАЛ!')) {
       this.respawnPlayer();
@@ -322,12 +306,30 @@ export class GameScene extends Phaser.Scene {
     this.playHitEffect();
   }
 
+  private collectDiamond(diamond: Phaser.GameObjects.Sprite): void {
+    if (this.gameOver || !diamond.active) {
+      return;
+    }
+
+    this.diamonds.collect(diamond);
+    this.addScore(config.DIAMOND_BONUS_SCORE);
+  }
+
+  private addScore(points: number): void {
+    this.score += points;
+    this.hud.updateScore(this.score);
+
+    if (this.phase === 1 && this.score >= config.PHASE_2_SCORE) {
+      this.startPhase2();
+    }
+  }
+
   private startPhase2(): void {
     this.phase = 2;
 
     this.time.delayedCall(0, () => {
-      const cutoffY = this.cameras.main.scrollY - config.PLATFORM_HEIGHT;
-      this.platforms.regenerateAbove(cutoffY);
+      const cutoff = this.cameras.main.scrollY - config.PLATFORM_HEIGHT;
+      this.platforms.regenerateAbove(cutoff);
     });
 
     this.enemies.speedUpForPhase2();
@@ -359,10 +361,8 @@ export class GameScene extends Phaser.Scene {
   // возвращает true, если игрок ещё жив
   private loseLife(message: string): boolean {
     this.lives -= 1;
-    const lostIndex = this.lives;
-
     this.hud.updateHearts(this.lives);
-    this.hud.popLostHeart(lostIndex);
+    this.hud.popLostHeart(this.lives);
 
     if (this.lives <= 0) {
       this.endGame(message);
@@ -454,13 +454,11 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver) {
       return;
     }
+
     this.gameOver = true;
     this.stopBlink();
 
-    const resultText =
-      `${message}\n\n` +
-      `Результат: ${this.score} очков`;
-
+    const resultText = `${message}\n\nРезультат: ${this.score} очков`;
     this.hud.setStatus(resultText);
     this.player.setAlpha(0.5);
 

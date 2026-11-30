@@ -10,6 +10,7 @@ export const ASSETS_PATH = 'assets/kenney-pixel-platformer';
 
 export const PLAYER_FRAME = 4;
 export const ENEMY_FRAME = 8;
+export const DIAMOND_FRAME = 67;
 export const PLATFORM_FRAMES = [1, 2, 3];
 export const DISAPPEARING_PLATFORM_FRAMES = [13, 14, 15];
 export const BACKGROUND_SHEET_KEY = 'backgrounds';
@@ -66,8 +67,8 @@ export const DISAPPEARING_FULL_HEIGHT = 30000;
 export const DISAPPEARING_PLATFORM_DELAY_MS = 120;
 export const DISAPPEARING_SHAKE_OFFSET = 5;
 export const DISAPPEARING_SHAKE_MS = 40;
-export const DISAPPEARING_CRACK_GAP = 2;
-export const DISAPPEARING_CRACK_SAG = 2;
+export const DISAPPEARING_CRACK_GAP = 4;
+export const DISAPPEARING_CRACK_SAG = 4;
 export const DISAPPEARING_BREAK_DROP = 95;
 export const DISAPPEARING_BREAK_SPREAD = 32;
 export const DISAPPEARING_BREAK_ANGLE = 35;
@@ -87,6 +88,15 @@ export const ENEMY_MIN_GAP_START = 240;
 export const ENEMY_MIN_GAP_END = 140;
 export const ENEMY_MAX_DRY_LEVELS_START = 5;
 export const ENEMY_MAX_DRY_LEVELS_END = 2;
+
+export const DIAMOND_SIZE = 28;
+export const DIAMOND_CHANCE = 0.25;
+export const DIAMOND_OFFSET_Y = 44;
+export const DIAMOND_BONUS_SCORE = 3;
+export const DIAMOND_FLOAT_OFFSET = 10;
+export const DIAMOND_FLOAT_MS = 450;
+export const DIAMOND_POPUP_RISE = 28;
+export const DIAMOND_POPUP_MS = 450;
 
 export const CAMERA_PLAYER_HEIGHT = 0.4;
 export const PHASE_2_SCORE = 10;
