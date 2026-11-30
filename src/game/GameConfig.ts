@@ -106,14 +106,14 @@ export const SPRING_CHANCE = 0.05;
 export const SPRING_MIN_GAP = 1000;
 export const SPRING_JUMP_SPEED = 1100;
 export const SPRING_INVULNERABLE_MS = 1400;
-export const SPRING_BONUS_SCORE = 5;
+export const SPRING_BONUS_SCORE = 10;
 export const SPRING_FLASH_COLOR = 0x38bdf8;
 export const SPRING_FLASH_MS = 200;
 export const SPRING_POPUP_RISE = 36;
 export const SPRING_POPUP_MS = 500;
 
 export const CAMERA_PLAYER_HEIGHT = 0.4;
-export const PHASE_2_SCORE = 10;
+export const PHASE_2_PLATFORMS = 10;
 export const HAZARDS_START_PHASE = 2;
 export const PHASE_BANNER_MS = 2000;
 export const PHASE_2_ENEMY_SPEED_MULTIPLIER = 1.6;

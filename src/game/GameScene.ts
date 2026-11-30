@@ -18,6 +18,7 @@ export class GameScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'left' | 'right', Phaser.Input.Keyboard.Key>;
   private score = 0;
+  private jumpedPlatforms = 0;
   private gameOver = false;
   private lives = 0;
   private invulnerable = false;
@@ -56,6 +57,7 @@ export class GameScene extends Phaser.Scene {
     this.textures.get(config.BACKGROUND_SHEET_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
 
     this.score = 0;
+    this.jumpedPlatforms = 0;
     this.gameOver = false;
     this.isPaused = false;
     this.phase = 1;
@@ -118,7 +120,10 @@ export class GameScene extends Phaser.Scene {
         }
         platform.setData('used', true);
 
-        this.addScore(1);
+        this.jumpedPlatforms += 1;
+        if (this.phase === 1 && this.jumpedPlatforms >= config.PHASE_2_PLATFORMS) {
+          this.startPhase2();
+        }
 
         if (platform.getData('disappearing')) {
           this.platforms.scheduleDisappear(platform);
@@ -353,10 +358,6 @@ export class GameScene extends Phaser.Scene {
   private addScore(points: number): void {
     this.score += points;
     this.hud.updateScore(this.score);
-
-    if (this.phase === 1 && this.score >= config.PHASE_2_SCORE) {
-      this.startPhase2();
-    }
   }
 
   private startPhase2(): void {
