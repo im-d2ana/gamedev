@@ -11,31 +11,33 @@ import {
 export class Enemies {
   readonly group: Phaser.Physics.Arcade.Group;
   private readonly scene: Phaser.Scene;
+  private readonly startY: number;
   private levelsSinceLastSpawn = 0;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.group = scene.physics.add.group();
+    this.startY = config.START_Y + (scene.scale.height - config.GAME_HEIGHT);
   }
 
   spawn(levelY: number, previousLevelY: number, platformXs: number[], phase: number): void {
-    const chance = enemyChance(levelY, phase);
+    const chance = enemyChance(levelY, phase, this.startY);
     if (chance <= 0 || platformXs.length === 0) {
       return;
     }
 
     this.levelsSinceLastSpawn += 1;
 
-    if (this.group.getLength() >= maxActiveEnemies(levelY, phase)) {
+    if (this.group.getLength() >= maxActiveEnemies(levelY, phase, this.startY)) {
       return;
     }
 
     const y = Math.round((levelY + previousLevelY) / 2);
-    if (this.hasNearbyEnemy(y, enemyMinGap(levelY))) {
+    if (this.hasNearbyEnemy(y, enemyMinGap(levelY, this.startY))) {
       return;
     }
 
-    const mustSpawn = this.levelsSinceLastSpawn >= enemyMaxDryLevels(levelY);
+    const mustSpawn = this.levelsSinceLastSpawn >= enemyMaxDryLevels(levelY, this.startY);
     if (!mustSpawn && Math.random() >= chance) {
       return;
     }

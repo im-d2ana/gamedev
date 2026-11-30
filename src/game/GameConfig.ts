@@ -1,6 +1,13 @@
+export const GAME_WIDTH = 960;
+export const GAME_HEIGHT = 640;
+export const MOBILE_BASE_WIDTH = 540;
+
 export const PLAYER_SPEED = 500;
 export const JUMP_SPEED = 520;
 export const SPRITE_SCALE = 2;
+export const TILT_DEADZONE_DEG = 3;
+export const TILT_MAX_ANGLE_DEG = 25;
+export const TILT_SMOOTHING = 0.35;
 
 export const TILE_SHEET_KEY = 'tiles';
 export const TILE_SIZE = 18;

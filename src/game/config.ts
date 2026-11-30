@@ -1,15 +1,38 @@
 import Phaser from 'phaser';
 
+import * as gameConfig from './GameConfig';
 import { GameScene } from './GameScene';
+import { isMobileDevice } from './TiltControls';
+
+function resolveDimensions(): { width: number; height: number } {
+  if (!isMobileDevice()) {
+    return { width: gameConfig.GAME_WIDTH, height: gameConfig.GAME_HEIGHT };
+  }
+
+  const viewportWidth = Math.max(window.innerWidth, 1);
+  const viewportHeight = Math.max(window.innerHeight, 1);
+
+  if (viewportWidth < viewportHeight) {
+    const width = gameConfig.MOBILE_BASE_WIDTH;
+    const height = Math.round(width * (viewportHeight / viewportWidth));
+    return { width, height };
+  }
+
+  const height = gameConfig.GAME_HEIGHT;
+  const width = Math.round(height * (viewportWidth / viewportHeight));
+  return { width, height };
+}
 
 export function createGame(parent: string): Phaser.Game {
+  const { width, height } = resolveDimensions();
+
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
 
     parent,
 
-    width: 960,
-    height: 640,
+    width,
+    height,
 
     backgroundColor: '#0f172a',
 

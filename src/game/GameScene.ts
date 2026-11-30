@@ -5,8 +5,11 @@ import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 import { Springs } from './Springs';
+import { isMobileDevice, TiltControls } from './TiltControls';
 
 export class GameScene extends Phaser.Scene {
+  private static tiltWarningShown = false;
+
   private player!: Phaser.GameObjects.Sprite;
   private platforms!: Platforms;
   private enemies!: Enemies;
@@ -15,8 +18,8 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private background!: Phaser.GameObjects.TileSprite;
   private clouds: { parts: Phaser.GameObjects.Image[]; factor: number }[] = [];
-  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private wasd!: Record<'left' | 'right', Phaser.Input.Keyboard.Key>;
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd?: Record<'left' | 'right', Phaser.Input.Keyboard.Key>;
   private score = 0;
   private jumpedPlatforms = 0;
   private gameOver = false;
@@ -25,8 +28,11 @@ export class GameScene extends Phaser.Scene {
   private invulnerableTimer: Phaser.Time.TimerEvent | null = null;
   private blinkTween: Phaser.Tweens.Tween | null = null;
   private isPaused = false;
-  private pauseKey!: Phaser.Input.Keyboard.Key;
-  private escKey!: Phaser.Input.Keyboard.Key;
+  private isMobile = false;
+  private waitingForTiltStart = false;
+  private readonly tiltControls = new TiltControls();
+  private pauseKey?: Phaser.Input.Keyboard.Key;
+  private escKey?: Phaser.Input.Keyboard.Key;
   private phase = 1;
 
   constructor() {
@@ -60,6 +66,8 @@ export class GameScene extends Phaser.Scene {
     this.jumpedPlatforms = 0;
     this.gameOver = false;
     this.isPaused = false;
+    this.isMobile = isMobileDevice();
+    this.waitingForTiltStart = false;
     this.phase = 1;
     this.lives = config.PLAYER_LIVES;
     this.invulnerable = false;
@@ -80,7 +88,11 @@ export class GameScene extends Phaser.Scene {
       .setTileScale(config.SPRITE_SCALE);
 
     this.createClouds(height);
-    this.hud = new Hud(this);
+    this.hud = new Hud(this, this.isMobile, () => {
+      if (!this.gameOver && !this.waitingForTiltStart) {
+        this.togglePause();
+      }
+    });
 
     this.createPlayer();
     this.platforms = new Platforms(this);
@@ -88,6 +100,7 @@ export class GameScene extends Phaser.Scene {
     this.diamonds = new Diamonds(this);
     this.springs = new Springs(this);
     this.createControls();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tiltControls.stop());
 
     // проверка пружин идёт раньше платформ, чтобы отскок с пружины не перебивался обычным прыжком
     this.physics.add.overlap(
@@ -148,18 +161,31 @@ export class GameScene extends Phaser.Scene {
       undefined,
       this,
     );
+
+    if (this.isMobile) {
+      if (!GameScene.tiltWarningShown) {
+        this.waitingForTiltStart = true;
+        this.physics.world.pause();
+        this.tweens.pauseAll();
+        this.hud.showTiltWarning(() => {
+          void this.enableMobileControls();
+        });
+      } else {
+        this.tiltControls.start();
+      }
+    }
   }
 
   update(): void {
     // обе клавиши читаются всегда, чтобы нажатие не «залипало» до следующего кадра
-    const pausePressed = Phaser.Input.Keyboard.JustDown(this.pauseKey);
-    const escPressed = Phaser.Input.Keyboard.JustDown(this.escKey);
+    const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
+    const escPressed = this.escKey ? Phaser.Input.Keyboard.JustDown(this.escKey) : false;
 
-    if ((pausePressed || escPressed) && !this.gameOver) {
+    if ((pausePressed || escPressed) && !this.gameOver && !this.waitingForTiltStart) {
       this.togglePause();
     }
 
-    if (this.isPaused || this.gameOver) {
+    if (this.waitingForTiltStart || this.isPaused || this.gameOver) {
       return;
     }
 
@@ -231,13 +257,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPlayer(): void {
+    const startX = Math.round(
+      Phaser.Math.Clamp(
+        config.PLAYER_START_X * (this.scale.width / config.GAME_WIDTH),
+        config.PLATFORM_WIDTH / 2,
+        this.scale.width - config.PLATFORM_WIDTH / 2,
+      ),
+    );
+    const startY = config.START_Y + (this.scale.height - config.GAME_HEIGHT) - config.PLAYER_SIZE;
+
     this.player = this.add
-      .sprite(
-        config.PLAYER_START_X,
-        config.START_Y - config.PLAYER_SIZE,
-        config.CHARACTER_SHEET_KEY,
-        config.PLAYER_FRAME,
-      )
+      .sprite(startX, startY, config.CHARACTER_SHEET_KEY, config.PLAYER_FRAME)
       .setScale(config.SPRITE_SCALE)
       .setDepth(10);
 
@@ -272,7 +302,7 @@ export class GameScene extends Phaser.Scene {
 
   private createControls(): void {
     if (!this.input.keyboard) {
-      throw new Error('Keyboard input is unavailable.');
+      return;
     }
 
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -286,16 +316,38 @@ export class GameScene extends Phaser.Scene {
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
   }
 
+  private async enableMobileControls(): Promise<void> {
+    const granted = await this.tiltControls.requestPermission();
+    if (granted) {
+      this.tiltControls.start();
+    } else {
+      this.hud.setStatus('Нет доступа к датчику наклона — касайся краёв экрана');
+      this.time.delayedCall(config.PHASE_BANNER_MS, () => {
+        if (!this.gameOver) {
+          this.hud.setStatus('');
+        }
+      });
+    }
+
+    GameScene.tiltWarningShown = true;
+    this.waitingForTiltStart = false;
+    this.physics.world.resume();
+    this.tweens.resumeAll();
+  }
+
   // движение игрока и прыжки
   private handleMovement(): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
 
     let direction = 0;
-    if (this.cursors.left.isDown || this.wasd.left.isDown) {
+    if (this.cursors?.left.isDown || this.wasd?.left.isDown) {
       direction = -1;
-    }
-    if (this.cursors.right.isDown || this.wasd.right.isDown) {
+    } else if (this.cursors?.right.isDown || this.wasd?.right.isDown) {
       direction = 1;
+    } else if (this.isMobile) {
+      direction = this.tiltControls.hasPermission
+        ? this.tiltControls.getDirection()
+        : this.touchFallbackDirection();
     }
 
     body.setVelocityX(direction * config.PLAYER_SPEED);
@@ -306,6 +358,15 @@ export class GameScene extends Phaser.Scene {
       config.PLAYER_SIZE / 2,
       this.scale.width - config.PLAYER_SIZE / 2,
     );
+  }
+
+  private touchFallbackDirection(): number {
+    const pointer = this.input.activePointer;
+    if (!pointer.isDown) {
+      return 0;
+    }
+
+    return pointer.x < this.scale.width / 2 ? -1 : 1;
   }
 
   private checkFall(): void {

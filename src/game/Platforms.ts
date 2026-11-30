@@ -14,6 +14,7 @@ export class Platforms {
   readonly group: Phaser.Physics.Arcade.StaticGroup;
   private readonly scene: Phaser.Scene;
   private readonly levelGenerator: LevelGenerator;
+  private readonly startY: number;
   private highestPlatformY = Number.POSITIVE_INFINITY;
   private highestPlatformX = 0;
 
@@ -21,6 +22,7 @@ export class Platforms {
     this.scene = scene;
     this.group = scene.physics.add.staticGroup();
     this.levelGenerator = new LevelGenerator(scene.scale.width);
+    this.startY = config.START_Y + (scene.scale.height - config.GAME_HEIGHT);
     this.createInitial();
   }
 
@@ -34,7 +36,7 @@ export class Platforms {
       const count = Phaser.Math.Between(config.MIN_PLATFORMS_PER_LEVEL, config.MAX_PLATFORMS_PER_LEVEL);
 
       const positions = this.levelGenerator.nextPositions(count);
-      const chance = disappearingChance(levelY, phase);
+      const chance = disappearingChance(levelY, phase, this.startY);
       const disappearing = pickDisappearingSlots(positions.length, chance);
 
       const solidPlatforms: Phaser.GameObjects.Rectangle[] = [];
@@ -191,8 +193,14 @@ export class Platforms {
   }
 
   private createInitial(): void {
+    const scaleX = this.scene.scale.width / config.GAME_WIDTH;
+    const offsetY = this.scene.scale.height - config.GAME_HEIGHT;
+    const minX = config.PLATFORM_WIDTH / 2;
+    const maxX = this.scene.scale.width - config.PLATFORM_WIDTH / 2;
+
     for (const [x, y] of config.START_PLATFORMS) {
-      this.add(x, y, false);
+      const scaledX = Math.round(Phaser.Math.Clamp(x * scaleX, minX, maxX));
+      this.add(scaledX, y + offsetY, false);
     }
 
     this.levelGenerator.reset([this.highestPlatformX]);

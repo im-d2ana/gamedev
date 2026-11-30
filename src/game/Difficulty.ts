@@ -1,10 +1,14 @@
 import * as config from './GameConfig';
 
-export function disappearingChance(y: number, phase: number): number {
+export function disappearingChance(
+  y: number,
+  phase: number,
+  startY: number = config.START_Y,
+): number {
   if (phase < config.HAZARDS_START_PHASE) {
     return 0;
   }
-  const climbed = Math.max(0, config.START_Y - y);
+  const climbed = Math.max(0, startY - y);
 
   const progress = Math.min(climbed / config.DISAPPEARING_FULL_HEIGHT, 1);
 
@@ -17,8 +21,8 @@ export function disappearingChance(y: number, phase: number): number {
     : chance;
 }
 
-export function enemyProgress(y: number): number | null {
-  const climbed = config.START_Y - y;
+export function enemyProgress(y: number, startY: number = config.START_Y): number | null {
+  const climbed = startY - y;
   if (climbed < config.ENEMY_START_HEIGHT) {
     return null;
   }
@@ -29,12 +33,16 @@ export function enemyProgress(y: number): number | null {
   );
 }
 
-export function enemyChance(y: number, phase: number): number {
+export function enemyChance(
+  y: number,
+  phase: number,
+  startY: number = config.START_Y,
+): number {
   if (phase < config.HAZARDS_START_PHASE) {
     return 0;
   }
 
-  const progress = enemyProgress(y);
+  const progress = enemyProgress(y, startY);
   if (progress === null) {
     return 0;
   }
@@ -46,12 +54,16 @@ export function enemyChance(y: number, phase: number): number {
     : chance;
 }
 
-export function maxActiveEnemies(y: number, phase: number): number {
+export function maxActiveEnemies(
+  y: number,
+  phase: number,
+  startY: number = config.START_Y,
+): number {
   if (phase < config.HAZARDS_START_PHASE) {
     return 0;
   }
 
-  const progress = enemyProgress(y);
+  const progress = enemyProgress(y, startY);
   if (progress === null) {
     return 0;
   }
@@ -62,8 +74,8 @@ export function maxActiveEnemies(y: number, phase: number): number {
   );
 }
 
-export function enemyMinGap(y: number): number {
-  const progress = enemyProgress(y) ?? 0;
+export function enemyMinGap(y: number, startY: number = config.START_Y): number {
+  const progress = enemyProgress(y, startY) ?? 0;
 
   return (
     config.ENEMY_MIN_GAP_START +
@@ -71,8 +83,8 @@ export function enemyMinGap(y: number): number {
   );
 }
 
-export function enemyMaxDryLevels(y: number): number {
-  const progress = enemyProgress(y) ?? 0;
+export function enemyMaxDryLevels(y: number, startY: number = config.START_Y): number {
+  const progress = enemyProgress(y, startY) ?? 0;
 
   return Math.round(
     config.ENEMY_MAX_DRY_LEVELS_START +

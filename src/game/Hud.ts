@@ -10,29 +10,41 @@ export class Hud {
   private readonly pauseText: Phaser.GameObjects.Text;
   private readonly pauseHint: Phaser.GameObjects.Text;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, isMobile = false, onTogglePause?: () => void) {
     this.scene = scene;
     const { width, height } = scene.scale;
+    const compact = width < 700;
+
+    const controlHint = isMobile
+      ? 'Наклоняй телефон влево-вправо — движение'
+      : '← → или A D — движение   |   P или Esc — пауза';
+    const jumpHint = isMobile
+      ? 'Попадай на платформы!'
+      : 'Двигайся влево-вправо и попадай на платформы!';
 
     scene.add
-      .text(width / 2, 20, '← → или A D — движение | P или Esc — пауза', {
+      .text(width / 2, 20, controlHint, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
+        fontSize: compact ? '14px' : '16px',
         color: '#e2e8f0',
         stroke: config.HUD_STROKE_COLOR,
         strokeThickness: config.HUD_STROKE_THICKNESS,
+        align: 'center',
+        wordWrap: { width: width - 48 },
       })
       .setOrigin(0.5, 0)
       .setDepth(100)
       .setScrollFactor(0);
 
     scene.add
-      .text(width / 2, 44, 'Двигайся влево-вправо и попадай на платформы!', {
+      .text(width / 2, 44, jumpHint, {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '16px',
+        fontSize: compact ? '14px' : '16px',
         color: '#e2e8f0',
         stroke: config.HUD_STROKE_COLOR,
         strokeThickness: config.HUD_STROKE_THICKNESS,
+        align: 'center',
+        wordWrap: { width: width - 48 },
       })
       .setOrigin(0.5, 0)
       .setDepth(100)
@@ -41,14 +53,32 @@ export class Hud {
     this.updateScore(0);
     this.createHearts(width);
 
+    if (isMobile && onTogglePause) {
+      const pauseButton = scene.add
+        .text(width - config.HUD_MARGIN, 66, 'ПАУЗА', {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '14px',
+          color: '#e2e8f0',
+          stroke: config.HUD_STROKE_COLOR,
+          strokeThickness: config.HUD_STROKE_THICKNESS,
+        })
+        .setOrigin(1, 0)
+        .setDepth(100)
+        .setScrollFactor(0)
+        .setInteractive({ useHandCursor: true });
+
+      pauseButton.on('pointerdown', () => onTogglePause());
+    }
+
     this.statusText = scene.add
       .text(width / 2, height / 2, '', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '32px',
+        fontSize: compact ? '26px' : '32px',
         color: '#ffffff',
         stroke: config.HUD_STROKE_COLOR,
         strokeThickness: config.HUD_STROKE_THICKNESS,
         align: 'center',
+        wordWrap: { width: width - 48 },
       })
       .setOrigin(0.5)
       .setDepth(100)
@@ -67,6 +97,11 @@ export class Hud {
       .setScrollFactor(0)
       .setVisible(false);
 
+    if (isMobile && onTogglePause) {
+      this.pauseOverlay.setInteractive();
+      this.pauseOverlay.on('pointerdown', () => onTogglePause());
+    }
+
     this.pauseText = scene.add
       .text(width / 2, height / 2 - 20, 'ПАУЗА', {
         fontFamily: 'system-ui, sans-serif',
@@ -81,7 +116,7 @@ export class Hud {
       .setVisible(false);
 
     this.pauseHint = scene.add
-      .text(width / 2, height / 2 + 40, 'P или Esc — продолжить', {
+      .text(width / 2, height / 2 + 40, isMobile ? 'Нажми на экран — продолжить' : 'P или Esc — продолжить', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '20px',
         color: '#e2e8f0',
@@ -94,6 +129,96 @@ export class Hud {
       .setVisible(false);
   }
 
+  showTiltWarning(onConfirm: () => void): void {
+    const { width, height } = this.scene.scale;
+    const panelWidth = Math.min(width - 40, 460);
+
+    const overlay = this.scene.add
+      .rectangle(width / 2, height / 2, width, height, config.PAUSE_OVERLAY_COLOR, 0.72)
+      .setDepth(210)
+      .setScrollFactor(0)
+      .setInteractive();
+
+    const panel = this.scene.add
+      .rectangle(width / 2, height / 2, panelWidth, 250, 0x161236, 0.92)
+      .setStrokeStyle(4, 0xffffff, 0.4)
+      .setDepth(211)
+      .setScrollFactor(0);
+
+    const title = this.scene.add
+      .text(width / 2, height / 2 - 78, 'УПРАВЛЕНИЕ НАКЛОНОМ', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '22px',
+        fontStyle: 'bold',
+        color: '#facc15',
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.HUD_STROKE_THICKNESS,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(212)
+      .setScrollFactor(0);
+
+    const body = this.scene.add
+      .text(
+        width / 2,
+        height / 2 - 12,
+        'Наклоняй телефон влево и вправо,\nчтобы управлять персонажем.\nПрыжок автоматический!',
+        {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '17px',
+          color: '#f1f5f9',
+          stroke: config.HUD_STROKE_COLOR,
+          strokeThickness: config.HUD_STROKE_THICKNESS,
+          align: 'center',
+          lineSpacing: 6,
+          wordWrap: { width: panelWidth - 40 },
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(212)
+      .setScrollFactor(0);
+
+    const button = this.scene.add
+      .rectangle(width / 2, height / 2 + 76, 230, 50, 0x22c55e)
+      .setStrokeStyle(3, 0x161236)
+      .setDepth(212)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+
+    const buttonLabel = this.scene.add
+      .text(width / 2, height / 2 + 76, 'ПОНЯТНО, ИГРАТЬ', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.HUD_STROKE_THICKNESS,
+      })
+      .setOrigin(0.5)
+      .setDepth(213)
+      .setScrollFactor(0);
+
+    let confirmed = false;
+    const confirm = (): void => {
+      if (confirmed) {
+        return;
+      }
+      confirmed = true;
+      overlay.destroy();
+      panel.destroy();
+      title.destroy();
+      body.destroy();
+      button.destroy();
+      buttonLabel.destroy();
+      onConfirm();
+    };
+
+    button.on('pointerdown', confirm);
+    overlay.on('pointerdown', confirm);
+  }
+
+  // очки рисуются цифрами из набора; новые цифры добавляются, когда число становится длиннее
   updateScore(score: number): void {
     const digits = String(score);
     const step = config.TILE_SIZE * config.SPRITE_SCALE;
@@ -148,6 +273,7 @@ export class Hud {
     this.pauseHint.setVisible(paused);
   }
 
+  // жизни: полное сердце — жизнь есть, пустое — потеряна (теряются справа налево)
   private createHearts(width: number): void {
     const size = config.TILE_SIZE * config.SPRITE_SCALE;
     const total = config.PLAYER_LIVES * size + (config.PLAYER_LIVES - 1) * config.HEART_GAP;
