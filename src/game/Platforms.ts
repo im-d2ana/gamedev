@@ -17,6 +17,7 @@ export class Platforms {
   private readonly startY: number;
   private highestPlatformY = Number.POSITIVE_INFINITY;
   private highestPlatformX = 0;
+  private fragileStreak = 0;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -37,7 +38,9 @@ export class Platforms {
 
       const positions = this.levelGenerator.nextPositions(count);
       const chance = disappearingChance(levelY, phase, this.startY);
-      const disappearing = pickDisappearingSlots(positions.length, chance);
+      const requireSolid = this.fragileStreak >= config.MAX_FRAGILE_LEVEL_STREAK;
+      const disappearing = pickDisappearingSlots(positions.length, chance, requireSolid);
+      this.fragileStreak = disappearing.size === positions.length ? this.fragileStreak + 1 : 0;
 
       const solidPlatforms: Phaser.GameObjects.Rectangle[] = [];
 

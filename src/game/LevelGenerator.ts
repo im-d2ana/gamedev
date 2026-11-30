@@ -67,6 +67,8 @@ export class LevelGenerator {
       }
     }
 
+    // если при тесном расположении у краёв какая-то ветка не влезла с полным боковым зазором,
+    // добавляем для неё платформу с минимальным неперекрывающимся зазором, чтобы не создавать тупик
     if (best.length < this.previousLevelXs.length) {
       for (const anchor of this.previousLevelXs) {
         const alreadyCovered = best.some(
@@ -212,7 +214,11 @@ export class LevelGenerator {
   }
 }
 
-export function pickDisappearingSlots(count: number, chance: number): Set<number> {
+export function pickDisappearingSlots(
+  count: number,
+  chance: number,
+  requireSolid = false,
+): Set<number> {
   const slots = new Set<number>();
 
   for (let slot = 0; slot < count; slot++) {
@@ -221,8 +227,8 @@ export function pickDisappearingSlots(count: number, chance: number): Set<number
     }
   }
 
-  // хотя бы одна платформа уровня всегда остаётся постоянной
-  if (slots.size === count) {
+  // периодически оставляем хотя бы одну постоянную платформу для безопасного респавна
+  if (requireSolid && slots.size === count && count > 0) {
     slots.delete(Phaser.Math.Between(0, count - 1));
   }
 

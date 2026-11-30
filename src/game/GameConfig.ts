@@ -73,9 +73,10 @@ export const MAX_PLATFORMS_PER_LEVEL = 2;
 export const MIN_LEVEL_GAP = 80;
 export const MAX_LEVEL_GAP = 130;
 
-export const DISAPPEARING_CHANCE = 0.25;
-export const DISAPPEARING_CHANCE_MAX = 0.55;
+export const DISAPPEARING_CHANCE = 0.5;
+export const DISAPPEARING_CHANCE_MAX = 0.75;
 export const DISAPPEARING_FULL_HEIGHT = 110000;
+export const MAX_FRAGILE_LEVEL_STREAK = 2;
 export const DISAPPEARING_PLATFORM_DELAY_MS = 120;
 export const DISAPPEARING_SHAKE_OFFSET = 5;
 export const DISAPPEARING_SHAKE_MS = 40;
