@@ -26,6 +26,7 @@ export class GameScene extends Phaser.Scene {
   private lives = 0;
   private invulnerable = false;
   private invulnerableTimer: Phaser.Time.TimerEvent | null = null;
+  private bannerTimer: Phaser.Time.TimerEvent | null = null;
   private blinkTween: Phaser.Tweens.Tween | null = null;
   private isPaused = false;
   private isMobile = false;
@@ -71,6 +72,7 @@ export class GameScene extends Phaser.Scene {
     this.lives = config.PLAYER_LIVES;
     this.invulnerable = false;
     this.invulnerableTimer = null;
+    this.bannerTimer = null;
     this.blinkTween = null;
 
     this.cameras.main.setScroll(0, 0);
@@ -133,7 +135,9 @@ export class GameScene extends Phaser.Scene {
 
         this.jumpedPlatforms += 1;
         if (this.phase === 1 && this.jumpedPlatforms >= config.PHASE_2_PLATFORMS) {
-          this.startPhase2();
+          this.startPhase(2, 'ФАЗА 2');
+        } else if (this.phase === 2 && this.jumpedPlatforms >= config.PHASE_3_PLATFORMS) {
+          this.startPhase(3, 'ФАЗА 3');
         }
 
         if (platform.getData('disappearing')) {
@@ -397,18 +401,18 @@ export class GameScene extends Phaser.Scene {
     this.hud.updateScore(this.score);
   }
 
-  private startPhase2(): void {
-    this.phase = 2;
+  private startPhase(nextPhase: number, banner: string): void {
+    this.phase = nextPhase;
 
     this.time.delayedCall(0, () => {
       const cutoff = this.cameras.main.scrollY - config.PLATFORM_HEIGHT;
       this.platforms.regenerateAbove(cutoff);
     });
 
-    this.enemies.speedUpForPhase2();
-
-    this.hud.setStatus('ФАЗА 2');
-    this.time.delayedCall(config.PHASE_BANNER_MS, () => {
+    this.bannerTimer?.remove(false);
+    this.hud.setStatus(banner);
+    this.bannerTimer = this.time.delayedCall(config.PHASE_BANNER_MS, () => {
+      this.bannerTimer = null;
       if (!this.gameOver) {
         this.hud.setStatus('');
       }
@@ -537,6 +541,8 @@ export class GameScene extends Phaser.Scene {
     this.gameOver = true;
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;
+    this.bannerTimer?.remove(false);
+    this.bannerTimer = null;
     this.stopBlink();
 
     const resultText = `${message}\n\nРезультат: ${this.score} очков`;

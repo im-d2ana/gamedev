@@ -5,7 +5,7 @@ export function disappearingChance(
   phase: number,
   startY: number = config.START_Y,
 ): number {
-  if (phase < config.HAZARDS_START_PHASE) {
+  if (phase < config.DISAPPEARING_START_PHASE) {
     return 0;
   }
   const climbed = Math.max(0, startY - y);
@@ -16,8 +16,8 @@ export function disappearingChance(
     config.DISAPPEARING_CHANCE +
     (config.DISAPPEARING_CHANCE_MAX - config.DISAPPEARING_CHANCE) * progress;
 
-  return phase === 2
-    ? Math.min(chance + config.PHASE_2_DISAPPEARING_CHANCE_BONUS, 1)
+  return phase >= 3
+    ? Math.min(chance + config.PHASE_3_DISAPPEARING_CHANCE_BONUS, 1)
     : chance;
 }
 
@@ -38,7 +38,7 @@ export function enemyChance(
   phase: number,
   startY: number = config.START_Y,
 ): number {
-  if (phase < config.HAZARDS_START_PHASE) {
+  if (phase < config.ENEMY_START_PHASE) {
     return 0;
   }
 
@@ -49,8 +49,8 @@ export function enemyChance(
 
   const chance = config.ENEMY_CHANCE + (config.ENEMY_CHANCE_MAX - config.ENEMY_CHANCE) * progress;
 
-  return phase === 2
-    ? Math.min(chance * config.PHASE_2_ENEMY_CHANCE_MULTIPLIER, 1)
+  return phase >= 3
+    ? Math.min(chance * config.PHASE_3_ENEMY_CHANCE_MULTIPLIER, 1)
     : chance;
 }
 
@@ -59,7 +59,7 @@ export function maxActiveEnemies(
   phase: number,
   startY: number = config.START_Y,
 ): number {
-  if (phase < config.HAZARDS_START_PHASE) {
+  if (phase < config.ENEMY_START_PHASE) {
     return 0;
   }
 

@@ -87,14 +87,6 @@ export class Enemies {
     });
   }
 
-  // уже существующие враги тоже ускоряются при переходе в фазу 2
-  speedUpForPhase2(): void {
-    this.group.children.forEach((child: Phaser.GameObjects.GameObject) => {
-      const body = (child as Phaser.GameObjects.Sprite).body as Phaser.Physics.Arcade.Body;
-      body.setVelocityX(body.velocity.x * config.PHASE_2_ENEMY_SPEED_MULTIPLIER);
-    });
-  }
-
   // ставит врага рядом с платформой, чтобы его патруль пересекал подлёт к ней, а не пустой край экрана
   private pickSpawnX(platformXs: number[]): number | null {
     const minOffset = config.PLATFORM_WIDTH / 2 + config.ENEMY_RADIUS;
@@ -157,6 +149,6 @@ export class Enemies {
   }
 
   private speed(phase: number): number {
-    return phase === 2 ? config.ENEMY_SPEED * config.PHASE_2_ENEMY_SPEED_MULTIPLIER : config.ENEMY_SPEED;
+    return phase >= 3 ? config.ENEMY_SPEED * config.PHASE_3_ENEMY_SPEED_MULTIPLIER : config.ENEMY_SPEED;
   }
 }
