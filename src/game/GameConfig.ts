@@ -11,6 +11,8 @@ export const ASSETS_PATH = 'assets/kenney-pixel-platformer';
 export const PLAYER_FRAME = 4;
 export const ENEMY_FRAME = 8;
 export const DIAMOND_FRAME = 67;
+export const SPRING_IDLE_FRAME = 107;
+export const SPRING_ACTIVE_FRAME = 108;
 export const PLATFORM_FRAMES = [1, 2, 3];
 export const DISAPPEARING_PLATFORM_FRAMES = [13, 14, 15];
 export const BACKGROUND_SHEET_KEY = 'backgrounds';
@@ -97,6 +99,18 @@ export const DIAMOND_FLOAT_OFFSET = 10;
 export const DIAMOND_FLOAT_MS = 450;
 export const DIAMOND_POPUP_RISE = 28;
 export const DIAMOND_POPUP_MS = 450;
+
+export const SPRING_WIDTH = 28;
+export const SPRING_HEIGHT = 20;
+export const SPRING_CHANCE = 0.05;
+export const SPRING_MIN_GAP = 1000;
+export const SPRING_JUMP_SPEED = 1100;
+export const SPRING_INVULNERABLE_MS = 1400;
+export const SPRING_BONUS_SCORE = 5;
+export const SPRING_FLASH_COLOR = 0x38bdf8;
+export const SPRING_FLASH_MS = 200;
+export const SPRING_POPUP_RISE = 36;
+export const SPRING_POPUP_MS = 500;
 
 export const CAMERA_PLAYER_HEIGHT = 0.4;
 export const PHASE_2_SCORE = 10;

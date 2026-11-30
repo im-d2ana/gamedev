@@ -7,6 +7,7 @@ export interface SpawnedLevel {
   levelY: number;
   previousLevelY: number;
   positions: number[];
+  solidPlatforms: Phaser.GameObjects.Rectangle[];
 }
 
 export class Platforms {
@@ -36,12 +37,18 @@ export class Platforms {
       const chance = disappearingChance(levelY, phase);
       const disappearing = pickDisappearingSlots(positions.length, chance);
 
+      const solidPlatforms: Phaser.GameObjects.Rectangle[] = [];
+
       positions.forEach((x, index) => {
         const y = levelY + Phaser.Math.Between(-config.PLATFORM_LEVEL_Y_JITTER, 0);
-        this.add(x, y, disappearing.has(index));
+        const isDisappearing = disappearing.has(index);
+        const platform = this.add(x, y, isDisappearing);
+        if (!isDisappearing) {
+          solidPlatforms.push(platform);
+        }
       });
 
-      spawned.push({ levelY, previousLevelY, positions });
+      spawned.push({ levelY, previousLevelY, positions, solidPlatforms });
     }
 
     return spawned;
@@ -191,7 +198,7 @@ export class Platforms {
     this.levelGenerator.reset([this.highestPlatformX]);
   }
 
-  private add(x: number, y: number, disappearing: boolean): void {
+  private add(x: number, y: number, disappearing: boolean): Phaser.GameObjects.Rectangle {
     // прозрачный прямоугольник отвечает за физику, картинка рисуется из тайлов отдельно
     const platform = this.scene.add.rectangle(
       x,
@@ -216,6 +223,8 @@ export class Platforms {
       this.highestPlatformY = y;
       this.highestPlatformX = x;
     }
+
+    return platform;
   }
 
   // картинка платформы: ряд тайлов, верхний край совпадает с верхом физического тела

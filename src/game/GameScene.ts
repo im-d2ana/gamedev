@@ -4,12 +4,14 @@ import { Diamonds } from './Diamonds';
 import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
+import { Springs } from './Springs';
 
 export class GameScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private platforms!: Platforms;
   private enemies!: Enemies;
   private diamonds!: Diamonds;
+  private springs!: Springs;
   private hud!: Hud;
   private background!: Phaser.GameObjects.TileSprite;
   private clouds: { parts: Phaser.GameObjects.Image[]; factor: number }[] = [];
@@ -19,6 +21,7 @@ export class GameScene extends Phaser.Scene {
   private gameOver = false;
   private lives = 0;
   private invulnerable = false;
+  private invulnerableTimer: Phaser.Time.TimerEvent | null = null;
   private blinkTween: Phaser.Tweens.Tween | null = null;
   private isPaused = false;
   private pauseKey!: Phaser.Input.Keyboard.Key;
@@ -58,6 +61,7 @@ export class GameScene extends Phaser.Scene {
     this.phase = 1;
     this.lives = config.PLAYER_LIVES;
     this.invulnerable = false;
+    this.invulnerableTimer = null;
     this.blinkTween = null;
 
     this.cameras.main.setScroll(0, 0);
@@ -80,7 +84,17 @@ export class GameScene extends Phaser.Scene {
     this.platforms = new Platforms(this);
     this.enemies = new Enemies(this);
     this.diamonds = new Diamonds(this);
+    this.springs = new Springs(this);
     this.createControls();
+
+    // проверка пружин идёт раньше платформ, чтобы отскок с пружины не перебивался обычным прыжком
+    this.physics.add.overlap(
+      this.player,
+      this.springs.group,
+      (_player, springObject) => this.hitSpring(springObject as Phaser.GameObjects.Sprite),
+      undefined,
+      this,
+    );
 
     // сквозное поведение платформ
     this.physics.add.overlap(
@@ -154,13 +168,17 @@ export class GameScene extends Phaser.Scene {
     const spawnedLevels = this.platforms.generateAbove(spawnLimit, this.phase);
     for (const level of spawnedLevels) {
       this.enemies.spawn(level.levelY, level.previousLevelY, level.positions, this.phase);
-      this.diamonds.spawn(level.levelY, level.positions);
+      const springSpawned = this.springs.spawn(level.solidPlatforms);
+      if (!springSpawned) {
+        this.diamonds.spawn(level.levelY, level.positions);
+      }
     }
 
     const removeLimit = this.removeLimitY();
     this.platforms.removeBelow(removeLimit);
     this.enemies.removeBelow(removeLimit);
     this.diamonds.removeBelow(removeLimit);
+    this.springs.removeBelow(removeLimit);
     this.checkFall();
   }
 
@@ -315,6 +333,23 @@ export class GameScene extends Phaser.Scene {
     this.addScore(config.DIAMOND_BONUS_SCORE);
   }
 
+  private hitSpring(spring: Phaser.GameObjects.Sprite): void {
+    if (this.gameOver || !spring.active || spring.getData('used')) {
+      return;
+    }
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    if (playerBody.velocity.y <= 0) {
+      return;
+    }
+
+    playerBody.setVelocityY(-config.SPRING_JUMP_SPEED);
+    this.springs.trigger(spring);
+    this.grantInvulnerability(config.SPRING_INVULNERABLE_MS);
+    this.flashPlayer(config.SPRING_FLASH_COLOR, config.SPRING_FLASH_MS);
+    this.addScore(config.SPRING_BONUS_SCORE);
+  }
+
   private addScore(points: number): void {
     this.score += points;
     this.hud.updateScore(this.score);
@@ -369,18 +404,24 @@ export class GameScene extends Phaser.Scene {
       return false;
     }
 
+    this.grantInvulnerability(config.INVULNERABLE_MS);
+
+    return true;
+  }
+
+  private grantInvulnerability(durationMs: number): void {
+    this.invulnerableTimer?.remove(false);
     this.invulnerable = true;
     this.startBlink();
 
-    this.time.delayedCall(config.INVULNERABLE_MS, () => {
+    this.invulnerableTimer = this.time.delayedCall(durationMs, () => {
+      this.invulnerableTimer = null;
       if (this.gameOver) {
         return;
       }
       this.invulnerable = false;
       this.stopBlink();
     });
-
-    return true;
   }
 
   // удар врага: красный силуэт и тряска экрана
@@ -456,6 +497,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.gameOver = true;
+    this.invulnerableTimer?.remove(false);
+    this.invulnerableTimer = null;
     this.stopBlink();
 
     const resultText = `${message}\n\nРезультат: ${this.score} очков`;
