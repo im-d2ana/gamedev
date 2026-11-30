@@ -6,9 +6,11 @@ import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 import { Springs } from './Springs';
+import { track } from './Analytics';
 
 export class GameScene extends Phaser.Scene {
   private static mobileHintShown = false;
+  private static attempt = 0;
 
   private player!: Phaser.GameObjects.Sprite;
   private platforms!: Platforms;
@@ -34,6 +36,8 @@ export class GameScene extends Phaser.Scene {
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private escKey?: Phaser.Input.Keyboard.Key;
   private phase = 1;
+  private attemptStartMs = 0;
+  private lastPlatformType = 'solid';
 
   constructor() {
     super('GameScene');
@@ -127,6 +131,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         playerBody.setVelocityY(-config.JUMP_SPEED);
+        this.lastPlatformType = platform.getData('disappearing') ? 'disappearing' : 'solid';
 
         if (platform.getData('used')) {
           return;
@@ -173,8 +178,14 @@ export class GameScene extends Phaser.Scene {
         this.waitingForMobileStart = false;
         this.physics.world.resume();
         this.tweens.resumeAll();
+        this.attemptStartMs = performance.now();
       });
     }
+
+    GameScene.attempt += 1;
+    this.attemptStartMs = performance.now();
+    this.lastPlatformType = 'solid';
+    track('create', { attempt: GameScene.attempt });
   }
 
   update(): void {
@@ -403,6 +414,13 @@ export class GameScene extends Phaser.Scene {
 
   private startPhase(nextPhase: number, banner: string): void {
     this.phase = nextPhase;
+    track('startPhase', {
+      phase: nextPhase,
+      attempt: GameScene.attempt,
+      attempt_time_s: Math.round((performance.now() - this.attemptStartMs) / 1000),
+      platforms: this.jumpedPlatforms,
+      lives_left: this.lives,
+    });
 
     this.time.delayedCall(0, () => {
       const cutoff = this.cameras.main.scrollY - config.PLATFORM_HEIGHT;
@@ -438,6 +456,15 @@ export class GameScene extends Phaser.Scene {
   // возвращает true, если игрок ещё жив
   private loseLife(message: string): boolean {
     this.lives -= 1;
+    track('loseLife', {
+      reason: message === 'ТЫ УПАЛ!' ? 'fall' : 'enemy',
+      life_number: config.PLAYER_LIVES - this.lives,
+      lives_left: this.lives,
+      phase: this.phase,
+      platforms: this.jumpedPlatforms,
+      last_platform_type: this.lastPlatformType,
+      attempt: GameScene.attempt,
+    });
     this.hud.updateHearts(this.lives);
     this.hud.popLostHeart(this.lives);
 
@@ -539,6 +566,14 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.gameOver = true;
+    track('endGame', {
+      reason: message === 'ТЫ УПАЛ!' ? 'fall' : 'enemy',
+      phase: this.phase,
+      score: this.score,
+      platforms: this.jumpedPlatforms,
+      attempt: GameScene.attempt,
+      attempt_time_s: Math.round((performance.now() - this.attemptStartMs) / 1000),
+    });
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;
     this.bannerTimer?.remove(false);
@@ -553,6 +588,11 @@ export class GameScene extends Phaser.Scene {
     body.setVelocity(0, 0);
 
     this.time.delayedCall(config.RESTART_DELAY_MS, () => {
+      track('restart', {
+        attempt: GameScene.attempt,
+        prev_phase: this.phase,
+        prev_score: this.score,
+      });
       this.scene.restart();
     });
   }
