@@ -19,6 +19,17 @@ export const CHARACTER_SIZE = 24;
 export const ASSETS_PATH = 'assets/kenney-pixel-platformer';
 
 export const PLAYER_FRAME = 4;
+// первые кадры пар: зелёный, синий, розовый, жёлтый, бежевый
+export const SKIN_FRAMES: readonly number[] = [0, 2, 4, 6, 9];
+export const SKIN_REGISTRY_KEY = 'skinFrame';
+export const SKIN_PREVIEW_SCALE = 3;
+export const SKIN_CARD_SIZE = 84;
+export const SKIN_CARD_STEP = 110;
+export const MENU_LAYOUT_HEIGHT = 600;
+export const MENU_CARD_COLOR = 0x161236;
+export const MENU_SELECTED_COLOR = 0xfacc15;
+export const MENU_PLAY_BUTTON_WIDTH = 260;
+export const MENU_PLAY_BUTTON_HEIGHT = 64;
 export const ENEMY_FRAME = 8;
 export const DIAMOND_FRAME = 67;
 export const SPRING_IDLE_FRAME = 107;

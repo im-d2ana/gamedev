@@ -46,23 +46,6 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  preload(): void {
-    this.load.setPath(config.ASSETS_PATH);
-
-    this.load.spritesheet(config.TILE_SHEET_KEY, 'tilemap_packed.png', {
-      frameWidth: config.TILE_SIZE,
-      frameHeight: config.TILE_SIZE,
-    });
-    this.load.spritesheet(config.CHARACTER_SHEET_KEY, 'tilemap-characters_packed.png', {
-      frameWidth: config.CHARACTER_SIZE,
-      frameHeight: config.CHARACTER_SIZE,
-    });
-    this.load.spritesheet(config.BACKGROUND_SHEET_KEY, 'tilemap-backgrounds_packed.png', {
-      frameWidth: config.BACKGROUND_TILE_SIZE,
-      frameHeight: config.BACKGROUND_TILE_SIZE,
-    });
-  }
-
   create(): void {
     // пиксельная графика без сглаживания (текст при этом остаётся гладким)
     this.textures.get(config.TILE_SHEET_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -299,8 +282,11 @@ export class GameScene extends Phaser.Scene {
     );
     const startY = config.START_Y + (this.scale.height - config.GAME_HEIGHT) - config.PLAYER_SIZE;
 
+    const skinFrame =
+      (this.registry.get(config.SKIN_REGISTRY_KEY) as number | undefined) ?? config.PLAYER_FRAME;
+
     this.player = this.add
-      .sprite(startX, startY, config.CHARACTER_SHEET_KEY, config.PLAYER_FRAME)
+      .sprite(startX, startY, config.CHARACTER_SHEET_KEY, skinFrame)
       .setScale(config.SPRITE_SCALE)
       .setDepth(10);
 
