@@ -218,6 +218,29 @@ export class Hud {
     overlay.on('pointerdown', confirm);
   }
 
+  // экран конца игры: результат и два выбора — сыграть снова или вернуться в меню
+  showGameOver(message: string, score: number, onRestart: () => void, onMenu: () => void): void {
+    const { width, height } = this.scene.scale;
+    const panelWidth = Math.min(width - 40, 460);
+
+    this.scene.add
+      .rectangle(width / 2, height / 2, width, height, config.PAUSE_OVERLAY_COLOR, 0.72)
+      .setDepth(210)
+      .setScrollFactor(0)
+      .setInteractive();
+
+    this.scene.add
+      .rectangle(width / 2, height / 2, panelWidth, 330, 0x161236, 0.92)
+      .setStrokeStyle(4, 0xffffff, 0.4)
+      .setDepth(211)
+      .setScrollFactor(0);
+
+    this.addPanelText(width / 2, height / 2 - 110, message, '30px', '#facc15', true);
+    this.addPanelText(width / 2, height / 2 - 50, `Результат: ${score} очков`, '22px', '#f1f5f9');
+    this.addButton(width / 2, height / 2 + 30, 'ИГРАТЬ СНОВА', 0x22c55e, onRestart);
+    this.addButton(width / 2, height / 2 + 100, 'В МЕНЮ', 0x3b82f6, onMenu);
+  }
+
   // очки рисуются цифрами из набора; новые цифры добавляются, когда число становится длиннее
   updateScore(score: number): void {
     const digits = String(score);
@@ -271,6 +294,41 @@ export class Hud {
     this.pauseOverlay.setVisible(paused);
     this.pauseText.setVisible(paused);
     this.pauseHint.setVisible(paused);
+  }
+
+  private addPanelText(
+    x: number,
+    y: number,
+    text: string,
+    fontSize: string,
+    color: string,
+    bold = false,
+  ): void {
+    this.scene.add
+      .text(x, y, text, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize,
+        fontStyle: bold ? 'bold' : 'normal',
+        color,
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.HUD_STROKE_THICKNESS,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(212)
+      .setScrollFactor(0);
+  }
+
+  private addButton(x: number, y: number, label: string, color: number, onClick: () => void): void {
+    this.scene.add
+      .rectangle(x, y, 260, 50, color)
+      .setStrokeStyle(3, 0x161236)
+      .setDepth(212)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', onClick);
+
+    this.addPanelText(x, y, label, '20px', '#ffffff', true);
   }
 
   // жизни: полное сердце — жизнь есть, пустое — потеряна (теряются справа налево)

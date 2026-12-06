@@ -604,21 +604,42 @@ export class GameScene extends Phaser.Scene {
     this.bannerTimer = null;
     this.stopBlink();
 
-    const resultText = `${message}\n\nРезультат: ${this.score} очков`;
-    this.hud.setStatus(resultText);
+    this.hud.setStatus(message);
     this.player.setAlpha(0.5);
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     body.setVelocity(0, 0);
 
-    this.time.delayedCall(config.RESTART_DELAY_MS, () => {
-      track('restart', {
-        run_id: this.runId,
-        attempt: GameScene.attempt,
-        phase: this.phase,
-        score: this.score,
-      });
-      this.scene.restart();
+    // короткая пауза, чтобы игрок увидел, что произошло, и случайно не нажал кнопку
+    this.time.delayedCall(config.GAME_OVER_PANEL_DELAY_MS, () => this.showGameOverScreen(message));
+  }
+
+  private showGameOverScreen(message: string): void {
+    let chosen = false;
+    const once = (action: () => void) => (): void => {
+      if (chosen) {
+        return;
+      }
+      chosen = true;
+      action();
+    };
+    const restart = once(() => this.restartGame());
+    const menu = once(() => this.scene.start('MenuScene'));
+
+    this.hud.setStatus('');
+    this.hud.showGameOver(message, this.score, restart, menu);
+    this.input.keyboard?.once('keydown-ENTER', restart);
+    this.input.keyboard?.once('keydown-SPACE', restart);
+  }
+
+  // restart отправляется только когда игрок сам выбрал «играть снова»
+  private restartGame(): void {
+    track('restart', {
+      run_id: this.runId,
+      attempt: GameScene.attempt,
+      phase: this.phase,
+      score: this.score,
     });
+    this.scene.restart();
   }
 }
