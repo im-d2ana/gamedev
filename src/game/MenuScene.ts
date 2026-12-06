@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
 import { isMobileDevice } from './GameConfig';
+import { fetchRecord } from './Record';
 
 export class MenuScene extends Phaser.Scene {
   private selectedFrame: number = config.PLAYER_FRAME;
@@ -51,8 +52,7 @@ export class MenuScene extends Phaser.Scene {
       .setTileScale(config.SPRITE_SCALE);
 
     this.addText(width / 2, top + 50, 'PLATFORM JUMP', compact ? 40 : 52, '#facc15', true);
-    // рекорд пока не сохраняется, позже здесь будет число
-    this.addText(width / 2, top + 100, 'РЕКОРД: —', 22, '#e2e8f0');
+    this.createRecordText(width / 2, top + 100);
 
     this.addText(width / 2, top + 150, 'ВЫБЕРИ СКИН', 20, '#facc15', true);
     this.createSkinGallery(width, top + 225);
@@ -66,11 +66,30 @@ export class MenuScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.startGame());
   }
 
+  // общий рекорд: сначала показываем то, что уже известно, затем обновляем с сервера
+  private createRecordText(x: number, y: number): void {
+    const known = this.registry.get(config.RECORD_REGISTRY_KEY) as number | undefined;
+    const recordText = this.addText(x, y, this.recordLabel(known), 22, '#e2e8f0');
+
+    void fetchRecord().then((record) => {
+      if (record === null || !recordText.active) {
+        return;
+      }
+
+      this.registry.set(config.RECORD_REGISTRY_KEY, record);
+      recordText.setText(this.recordLabel(record));
+    });
+  }
+
+  private recordLabel(record: number | undefined): string {
+    return `РЕКОРД: ${record === undefined ? '—' : record}`;
+  }
+
   private controlsText(): string {
     if (isMobileDevice()) {
       return [
-        'Удерживай края экрана, чтобы двигаться',
-        'Кнопка "Пауза" — пауза',
+        'Нажми и держи левую или правую половину экрана — движение',
+        'Кнопка ПАУЗА — пауза',
         'Прыжок автоматический',
       ].join('\n');
     }

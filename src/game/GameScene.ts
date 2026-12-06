@@ -7,6 +7,7 @@ import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 import { Springs } from './Springs';
 import { track } from './Analytics';
+import { submitRecord } from './Record';
 
 export class GameScene extends Phaser.Scene {
   private static attempt = 0;
@@ -581,6 +582,7 @@ export class GameScene extends Phaser.Scene {
       diamonds: this.diamondsCollected,
       springs: this.springsUsed,
     });
+    this.saveRecord();
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;
     this.bannerTimer?.remove(false);
@@ -596,6 +598,21 @@ export class GameScene extends Phaser.Scene {
 
     // короткая пауза, чтобы игрок увидел, что произошло, и случайно не нажал кнопку
     this.time.delayedCall(config.GAME_OVER_PANEL_DELAY_MS, () => this.showGameOverScreen(message));
+  }
+
+  // отправляем результат, только если он больше известного рекорда; окончательно решает сервер
+  private saveRecord(): void {
+    const known = (this.registry.get(config.RECORD_REGISTRY_KEY) as number | undefined) ?? 0;
+    const score = this.score;
+    if (score <= known) {
+      return;
+    }
+
+    void submitRecord(score).then((saved) => {
+      if (saved) {
+        this.registry.set(config.RECORD_REGISTRY_KEY, score);
+      }
+    });
   }
 
   private showGameOverScreen(message: string): void {

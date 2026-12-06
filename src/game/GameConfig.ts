@@ -25,6 +25,10 @@ export const SKIN_REGISTRY_KEY = 'skinFrame';
 export const SKIN_PREVIEW_SCALE = 3;
 export const SKIN_CARD_SIZE = 84;
 export const SKIN_CARD_STEP = 110;
+// адрес базы Firebase Realtime Database
+export const RECORD_DATABASE_URL: string = 'https://platform-jump-gmdv-default-rtdb.europe-west1.firebasedatabase.app';
+export const RECORD_REGISTRY_KEY = 'record';
+export const RECORD_TIMEOUT_MS = 5000;
 export const MENU_LAYOUT_HEIGHT = 600;
 export const MENU_CARD_COLOR = 0x161236;
 export const MENU_SELECTED_COLOR = 0xfacc15;
@@ -154,7 +158,7 @@ export const DIGIT_FIRST_FRAME = 170;
 export const INVULNERABLE_MS = 1500;
 export const FALL_DEATH_MARGIN = 40;
 export const RESPAWN_BOTTOM_MARGIN = 60;
-export const GAME_OVER_PANEL_DELAY_MS = 500;
+export const GAME_OVER_PANEL_DELAY_MS = 800;
 
 export const HIT_FLASH_COLOR = 0xff3b3b;
 export const HIT_FLASH_MS = 150;
