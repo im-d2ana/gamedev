@@ -16,10 +16,10 @@ export class Hud {
     const compact = width < 700;
 
     const controlHint = isMobile
-      ? 'Двигайся влево-вправо'
+      ? 'Удерживай левый или правый край экрана'
       : '← → или A D — движение   |   P или Esc — пауза';
     const jumpHint = isMobile
-      ? 'Попадай на платформы!'
+      ? 'Двигайся влево-вправо и попадай на платформы!'
       : 'Двигайся влево-вправо и попадай на платформы!';
 
     scene.add
@@ -150,6 +150,60 @@ export class Hud {
     this.addPanelText(width / 2, height / 2 - 50, `Результат: ${score} очков`, '22px', '#f1f5f9');
     this.addButton(width / 2, height / 2 + 30, 'ИГРАТЬ СНОВА', 0x22c55e, onRestart);
     this.addButton(width / 2, height / 2 + 100, 'В МЕНЮ', 0x3b82f6, onMenu);
+  }
+
+  // праздничное уведомление о новом общем рекорде: надпись и конфетти поверх экрана конца игры
+  celebrateRecord(): void {
+    const { width, height } = this.scene.scale;
+
+    const banner = this.scene.add
+      .text(width / 2, height / 2 - config.RECORD_BANNER_OFFSET_Y, 'НОВЫЙ РЕКОРД!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '36px',
+        fontStyle: 'bold',
+        color: '#facc15',
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.PAUSE_TITLE_STROKE_THICKNESS,
+      })
+      .setOrigin(0.5)
+      .setDepth(230)
+      .setScrollFactor(0)
+      .setScale(0);
+
+    // надпись вылетает с отскоком, затем пульсирует
+    this.scene.tweens.add({
+      targets: banner,
+      scale: 1,
+      duration: config.RECORD_BANNER_POP_MS,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.scene.tweens.add({ targets: banner, scale: 1.1, duration: 400, yoyo: true, repeat: -1 });
+      },
+    });
+
+    for (let i = 0; i < config.RECORD_CONFETTI_COUNT; i++) {
+      const piece = this.scene.add
+        .rectangle(
+          Phaser.Math.Between(0, width),
+          -20,
+          10,
+          14,
+          Phaser.Utils.Array.GetRandom([...config.RECORD_CONFETTI_COLORS]),
+        )
+        .setDepth(225)
+        .setScrollFactor(0)
+        .setAngle(Phaser.Math.Between(0, 360));
+
+      this.scene.tweens.add({
+        targets: piece,
+        x: piece.x + Phaser.Math.Between(-80, 80),
+        y: height + 20,
+        angle: piece.angle + Phaser.Math.Between(-360, 360),
+        duration: Phaser.Math.Between(1200, 2400),
+        delay: Phaser.Math.Between(0, 600),
+        onComplete: () => piece.destroy(),
+      });
+    }
   }
 
   // очки рисуются цифрами из набора; новые цифры добавляются, когда число становится длиннее

@@ -600,17 +600,25 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(config.GAME_OVER_PANEL_DELAY_MS, () => this.showGameOverScreen(message));
   }
 
-  // отправляем результат, только если он больше известного рекорда; окончательно решает сервер
+  // отправляем результат, только если он больше известного рекорда; окончательно решает сервер:
+  // если он принял число, рекорд действительно побит, и игрока можно поздравить
   private saveRecord(): void {
     const known = (this.registry.get(config.RECORD_REGISTRY_KEY) as number | undefined) ?? 0;
     const score = this.score;
+    const runId = this.runId;
     if (score <= known) {
       return;
     }
 
     void submitRecord(score).then((saved) => {
-      if (saved) {
-        this.registry.set(config.RECORD_REGISTRY_KEY, score);
+      if (!saved) {
+        return;
+      }
+
+      this.registry.set(config.RECORD_REGISTRY_KEY, score);
+      // игрок мог уже уйти в меню или начать новую попытку
+      if (this.sys.isActive() && this.gameOver && this.runId === runId) {
+        this.hud.celebrateRecord();
       }
     });
   }
