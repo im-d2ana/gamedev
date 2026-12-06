@@ -9,7 +9,6 @@ import { Springs } from './Springs';
 import { track } from './Analytics';
 
 export class GameScene extends Phaser.Scene {
-  private static mobileHintShown = false;
   private static attempt = 0;
 
   private player!: Phaser.GameObjects.Sprite;
@@ -32,7 +31,6 @@ export class GameScene extends Phaser.Scene {
   private blinkTween: Phaser.Tweens.Tween | null = null;
   private isPaused = false;
   private isMobile = false;
-  private waitingForMobileStart = false;
   private pauseKey?: Phaser.Input.Keyboard.Key;
   private escKey?: Phaser.Input.Keyboard.Key;
   private phase = 1;
@@ -57,7 +55,6 @@ export class GameScene extends Phaser.Scene {
     this.gameOver = false;
     this.isPaused = false;
     this.isMobile = isMobileDevice();
-    this.waitingForMobileStart = false;
     this.phase = 1;
     this.lives = config.PLAYER_LIVES;
     this.invulnerable = false;
@@ -83,7 +80,7 @@ export class GameScene extends Phaser.Scene {
 
     this.createClouds(height);
     this.hud = new Hud(this, this.isMobile, () => {
-      if (!this.gameOver && !this.waitingForMobileStart) {
+      if (!this.gameOver) {
         this.togglePause();
       }
     });
@@ -158,21 +155,7 @@ export class GameScene extends Phaser.Scene {
       this,
     );
 
-    if (this.isMobile && !GameScene.mobileHintShown) {
-      this.waitingForMobileStart = true;
-      this.physics.world.pause();
-      this.tweens.pauseAll();
-      this.hud.showMobileInstructions(() => {
-        GameScene.mobileHintShown = true;
-        this.waitingForMobileStart = false;
-        this.physics.world.resume();
-        this.tweens.resumeAll();
-        this.beginRun();
-      });
-    } else {
-      this.beginRun();
-    }
-
+    this.beginRun();
     this.lastPlatformType = 'solid';
   }
 
@@ -197,11 +180,11 @@ export class GameScene extends Phaser.Scene {
     const pausePressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
     const escPressed = this.escKey ? Phaser.Input.Keyboard.JustDown(this.escKey) : false;
 
-    if ((pausePressed || escPressed) && !this.gameOver && !this.waitingForMobileStart) {
+    if ((pausePressed || escPressed) && !this.gameOver) {
       this.togglePause();
     }
 
-    if (this.waitingForMobileStart || this.isPaused || this.gameOver) {
+    if (this.isPaused || this.gameOver) {
       return;
     }
 

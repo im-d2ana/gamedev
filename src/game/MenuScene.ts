@@ -69,7 +69,7 @@ export class MenuScene extends Phaser.Scene {
   private controlsText(): string {
     if (isMobileDevice()) {
       return [
-        'Нажми и держи левую или правую половину экрана — движение',
+        'Нажимай и удерживай левый или правый край экрана, чтобы двигаться',
         'Кнопка ПАУЗА — пауза',
         'Прыжок автоматический',
       ].join('\n');
