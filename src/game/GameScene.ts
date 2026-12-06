@@ -38,6 +38,9 @@ export class GameScene extends Phaser.Scene {
   private phase = 1;
   private attemptStartMs = 0;
   private lastPlatformType = 'solid';
+  private runId = '';
+  private diamondsCollected = 0;
+  private springsUsed = 0;
 
   constructor() {
     super('GameScene');
@@ -78,6 +81,9 @@ export class GameScene extends Phaser.Scene {
     this.invulnerableTimer = null;
     this.bannerTimer = null;
     this.blinkTween = null;
+    this.runId = '';
+    this.diamondsCollected = 0;
+    this.springsUsed = 0;
 
     this.cameras.main.setScroll(0, 0);
     // спрайты рисуются по целым пикселям, иначе пиксельная графика «дрожит» при движении
@@ -178,14 +184,29 @@ export class GameScene extends Phaser.Scene {
         this.waitingForMobileStart = false;
         this.physics.world.resume();
         this.tweens.resumeAll();
-        this.attemptStartMs = performance.now();
+        this.beginRun();
       });
+    } else {
+      this.beginRun();
     }
 
-    GameScene.attempt += 1;
-    this.attemptStartMs = performance.now();
     this.lastPlatformType = 'solid';
-    track('create', { attempt: GameScene.attempt });
+  }
+
+  // начало попытки: новый run_id, отсчёт времени и событие game_start
+  private beginRun(): void {
+    GameScene.attempt += 1;
+    this.runId = crypto.randomUUID();
+    this.attemptStartMs = performance.now();
+    track('game_start', {
+      run_id: this.runId,
+      attempt: GameScene.attempt,
+      platform: this.isMobile ? 'mobile' : 'desktop',
+    });
+  }
+
+  private elapsedSec(): number {
+    return Math.round((performance.now() - this.attemptStartMs) / 1000);
   }
 
   update(): void {
@@ -388,6 +409,13 @@ export class GameScene extends Phaser.Scene {
 
     this.diamonds.collect(diamond);
     this.addScore(config.DIAMOND_BONUS_SCORE);
+    this.diamondsCollected += 1;
+    track('diamond_collected', {
+      run_id: this.runId,
+      phase: this.phase,
+      score: this.score,
+      platforms: this.jumpedPlatforms,
+    });
   }
 
   private hitSpring(spring: Phaser.GameObjects.Sprite): void {
@@ -405,6 +433,13 @@ export class GameScene extends Phaser.Scene {
     this.grantInvulnerability(config.SPRING_INVULNERABLE_MS);
     this.flashPlayer(config.SPRING_FLASH_COLOR, config.SPRING_FLASH_MS);
     this.addScore(config.SPRING_BONUS_SCORE);
+    this.springsUsed += 1;
+    track('spring_used', {
+      run_id: this.runId,
+      phase: this.phase,
+      score: this.score,
+      platforms: this.jumpedPlatforms,
+    });
   }
 
   private addScore(points: number): void {
@@ -414,11 +449,11 @@ export class GameScene extends Phaser.Scene {
 
   private startPhase(nextPhase: number, banner: string): void {
     this.phase = nextPhase;
-    track('startPhase', {
-      phase: nextPhase,
-      attempt: GameScene.attempt,
-      attempt_time_s: Math.round((performance.now() - this.attemptStartMs) / 1000),
+    track(`phase_${nextPhase}_reached`, {
+      run_id: this.runId,
+      score: this.score,
       platforms: this.jumpedPlatforms,
+      elapsed_sec: this.elapsedSec(),
       lives_left: this.lives,
     });
 
@@ -456,14 +491,14 @@ export class GameScene extends Phaser.Scene {
   // возвращает true, если игрок ещё жив
   private loseLife(message: string): boolean {
     this.lives -= 1;
-    track('loseLife', {
+    track('life_lost', {
+      run_id: this.runId,
       reason: message === 'ТЫ УПАЛ!' ? 'fall' : 'enemy',
       life_number: config.PLAYER_LIVES - this.lives,
       lives_left: this.lives,
       phase: this.phase,
       platforms: this.jumpedPlatforms,
       last_platform_type: this.lastPlatformType,
-      attempt: GameScene.attempt,
     });
     this.hud.updateHearts(this.lives);
     this.hud.popLostHeart(this.lives);
@@ -566,13 +601,16 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.gameOver = true;
-    track('endGame', {
-      reason: message === 'ТЫ УПАЛ!' ? 'fall' : 'enemy',
-      phase: this.phase,
+    track('game_over', {
+      run_id: this.runId,
       score: this.score,
+      phase: this.phase,
+      duration_sec: this.elapsedSec(),
+      outcome: 'defeat',
+      reason: message === 'ТЫ УПАЛ!' ? 'fall' : 'enemy',
       platforms: this.jumpedPlatforms,
-      attempt: GameScene.attempt,
-      attempt_time_s: Math.round((performance.now() - this.attemptStartMs) / 1000),
+      diamonds: this.diamondsCollected,
+      springs: this.springsUsed,
     });
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;
@@ -589,9 +627,10 @@ export class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(config.RESTART_DELAY_MS, () => {
       track('restart', {
+        run_id: this.runId,
         attempt: GameScene.attempt,
-        prev_phase: this.phase,
-        prev_score: this.score,
+        phase: this.phase,
+        score: this.score,
       });
       this.scene.restart();
     });

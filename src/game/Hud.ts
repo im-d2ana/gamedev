@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
-import { track } from './Analytics';
 
 export class Hud {
   private readonly scene: Phaser.Scene;
@@ -131,7 +130,6 @@ export class Hud {
   }
 
   showMobileInstructions(onConfirm: () => void): void {
-    track('showMobileInstructions');
     const { width, height } = this.scene.scale;
     const panelWidth = Math.min(width - 40, 460);
 
