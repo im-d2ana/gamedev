@@ -154,7 +154,7 @@ export const DIGIT_FIRST_FRAME = 170;
 export const INVULNERABLE_MS = 1500;
 export const FALL_DEATH_MARGIN = 40;
 export const RESPAWN_BOTTOM_MARGIN = 60;
-export const GAME_OVER_PANEL_DELAY_MS = 800;
+export const GAME_OVER_PANEL_DELAY_MS = 500;
 
 export const HIT_FLASH_COLOR = 0xff3b3b;
 export const HIT_FLASH_MS = 150;

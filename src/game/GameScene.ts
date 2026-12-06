@@ -604,7 +604,8 @@ export class GameScene extends Phaser.Scene {
     this.bannerTimer = null;
     this.stopBlink();
 
-    this.hud.setStatus(message);
+    // убираем баннер фазы, текст проигрыша покажет только экран конца игры
+    this.hud.setStatus('');
     this.player.setAlpha(0.5);
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
@@ -626,7 +627,6 @@ export class GameScene extends Phaser.Scene {
     const restart = once(() => this.restartGame());
     const menu = once(() => this.scene.start('MenuScene'));
 
-    this.hud.setStatus('');
     this.hud.showGameOver(message, this.score, restart, menu);
     this.input.keyboard?.once('keydown-ENTER', restart);
     this.input.keyboard?.once('keydown-SPACE', restart);
