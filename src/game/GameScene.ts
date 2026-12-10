@@ -6,6 +6,7 @@ import { Enemies } from './Enemies';
 import { Hud } from './Hud';
 import { Platforms } from './Platforms';
 import { Springs } from './Springs';
+import { Shields } from './Shields';
 import { track } from './Analytics';
 import { submitRecord } from './Record';
 
@@ -40,6 +41,11 @@ export class GameScene extends Phaser.Scene {
   private runId = '';
   private diamondsCollected = 0;
   private springsUsed = 0;
+  private shields!: Shields;
+  private shieldActive = false;
+  private shieldTimer: Phaser.Time.TimerEvent | null = null;
+  private shieldAura: Phaser.GameObjects.Arc | null = null;
+  private shieldsCollected = 0;
 
   constructor() {
     super('GameScene');
@@ -65,6 +71,10 @@ export class GameScene extends Phaser.Scene {
     this.runId = '';
     this.diamondsCollected = 0;
     this.springsUsed = 0;
+    this.shieldActive = false;
+    this.shieldTimer = null;
+    this.shieldAura = null;
+    this.shieldsCollected = 0;
 
     this.cameras.main.setScroll(0, 0);
     // спрайты рисуются по целым пикселям, иначе пиксельная графика «дрожит» при движении
@@ -91,6 +101,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = new Enemies(this);
     this.diamonds = new Diamonds(this);
     this.springs = new Springs(this);
+    this.shields = new Shields(this);
     this.createControls();
 
     // проверка пружин идёт раньше платформ, чтобы отскок с пружины не перебивался обычным прыжком
@@ -98,6 +109,15 @@ export class GameScene extends Phaser.Scene {
       this.player,
       this.springs.group,
       (_player, springObject) => this.hitSpring(springObject as Phaser.GameObjects.Sprite),
+      undefined,
+      this,
+    );
+
+    // кнопка щита тоже проверяется раньше платформ, иначе платформа успеет подбросить игрока
+    this.physics.add.overlap(
+      this.player,
+      this.shields.group,
+      (_player, buttonObject) => this.hitShield(buttonObject as Phaser.GameObjects.Sprite),
       undefined,
       this,
     );
@@ -194,13 +214,19 @@ export class GameScene extends Phaser.Scene {
     this.updateCamera();
     this.background.tilePositionY = this.cameras.main.scrollY * config.BACKGROUND_PARALLAX;
     this.updateClouds();
+    this.updateShield();
 
     const spawnLimit = this.cameras.main.scrollY - config.PLATFORM_SPAWN_MARGIN;
     const spawnedLevels = this.platforms.generateAbove(spawnLimit, this.phase);
     for (const level of spawnedLevels) {
       this.enemies.spawn(level.levelY, level.previousLevelY, level.positions, this.phase);
       const springSpawned = this.springs.spawn(level.solidPlatforms);
-      if (!springSpawned) {
+      const shieldSpawned = !springSpawned && this.shields.spawn(level.solidPlatforms, this.phase);
+      if (shieldSpawned) {
+        // кнопка щита ставится перед плотным участком с врагами, а не наугад
+        this.enemies.startWave(config.SHIELD_WAVE_LEVELS);
+      }
+      if (!springSpawned && !shieldSpawned) {
         this.diamonds.spawn(level.levelY, level.positions);
       }
     }
@@ -210,6 +236,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies.removeBelow(removeLimit);
     this.diamonds.removeBelow(removeLimit);
     this.springs.removeBelow(removeLimit);
+    this.shields.removeBelow(removeLimit);
     this.checkFall();
   }
 
@@ -364,7 +391,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private hitEnemy(): void {
-    if (this.invulnerable) {
+    if (this.invulnerable || this.shieldActive) {
       return;
     }
 
@@ -410,6 +437,92 @@ export class GameScene extends Phaser.Scene {
       score: this.score,
       platforms: this.jumpedPlatforms,
     });
+  }
+
+  private hitShield(button: Phaser.GameObjects.Sprite): void {
+    if (this.gameOver || !button.active || button.getData('used')) {
+      return;
+    }
+
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    if (playerBody.velocity.y <= 0) {
+      return;
+    }
+
+    this.shields.trigger(button);
+    this.activateShield();
+    this.shieldsCollected += 1;
+    track('shield_collected', {
+      run_id: this.runId,
+      phase: this.phase,
+      score: this.score,
+      platforms: this.jumpedPlatforms,
+    });
+  }
+
+  // повторный подбор просто обновляет таймер
+  private activateShield(): void {
+    this.shieldTimer?.remove(false);
+    this.shieldActive = true;
+    this.createShieldAura();
+    this.hud.showShield();
+    this.shieldTimer = this.time.delayedCall(config.SHIELD_DURATION_MS, () => this.deactivateShield());
+  }
+
+  private deactivateShield(): void {
+    this.shieldTimer?.remove(false);
+    this.shieldTimer = null;
+    this.shieldActive = false;
+
+    if (this.shieldAura) {
+      this.tweens.killTweensOf(this.shieldAura);
+      this.shieldAura.destroy();
+      this.shieldAura = null;
+    }
+    this.hud.hideShield();
+  }
+
+  private createShieldAura(): void {
+    if (this.shieldAura) {
+      return;
+    }
+
+    this.shieldAura = this.add
+      .circle(
+        this.player.x,
+        this.player.y,
+        config.SHIELD_AURA_RADIUS,
+        config.SHIELD_COLOR,
+        config.SHIELD_AURA_ALPHA,
+      )
+      .setStrokeStyle(config.SHIELD_AURA_STROKE, config.SHIELD_COLOR, 0.9)
+      .setDepth(11);
+
+    this.tweens.add({
+      targets: this.shieldAura,
+      scale: config.SHIELD_PULSE_SCALE,
+      duration: config.SHIELD_PULSE_MS,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  // круг следует за игроком, полоска в HUD убывает, в последние секунды круг мигает
+  private updateShield(): void {
+    if (!this.shieldActive || !this.shieldTimer || !this.shieldAura) {
+      return;
+    }
+
+    const remaining = this.shieldTimer.getRemaining();
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    this.shieldAura.setPosition(body.center.x, body.center.y);
+    this.hud.updateShield(remaining / config.SHIELD_DURATION_MS);
+
+    const blinkOff =
+      remaining < config.SHIELD_WARNING_MS &&
+      Math.floor(remaining / config.SHIELD_WARNING_BLINK_MS) % 2 === 0;
+    this.shieldAura.setAlpha(blinkOff ? config.SHIELD_BLINK_ALPHA : 1);
   }
 
   private addScore(points: number): void {
@@ -581,7 +694,9 @@ export class GameScene extends Phaser.Scene {
       platforms: this.jumpedPlatforms,
       diamonds: this.diamondsCollected,
       springs: this.springsUsed,
+      shields: this.shieldsCollected,
     });
+    this.deactivateShield();
     this.saveRecord();
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;

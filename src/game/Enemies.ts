@@ -13,11 +13,17 @@ export class Enemies {
   private readonly scene: Phaser.Scene;
   private readonly startY: number;
   private levelsSinceLastSpawn = 0;
+  private waveLevelsLeft = 0;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.group = scene.physics.add.group();
     this.startY = config.START_Y + (scene.scale.height - config.GAME_HEIGHT);
+  }
+
+  // волна врагов: на ближайших уровнях враги идут плотнее (запускается вместе с кнопкой щита)
+  startWave(levels: number): void {
+    this.waveLevelsLeft = levels;
   }
 
   spawn(levelY: number, previousLevelY: number, platformXs: number[], phase: number): void {
@@ -26,18 +32,28 @@ export class Enemies {
       return;
     }
 
+    const inWave = this.waveLevelsLeft > 0;
+    if (inWave) {
+      this.waveLevelsLeft -= 1;
+    }
+
     this.levelsSinceLastSpawn += 1;
 
-    if (this.group.getLength() >= maxActiveEnemies(levelY, phase, this.startY)) {
+    const maxActive =
+      maxActiveEnemies(levelY, phase, this.startY) + (inWave ? config.SHIELD_WAVE_EXTRA_ACTIVE : 0);
+    if (this.group.getLength() >= maxActive) {
       return;
     }
 
     const y = Math.round((levelY + previousLevelY) / 2);
-    if (this.hasNearbyEnemy(y, enemyMinGap(levelY, this.startY))) {
+    const minGap =
+      enemyMinGap(levelY, this.startY) * (inWave ? config.SHIELD_WAVE_GAP_FACTOR : 1);
+    if (this.hasNearbyEnemy(y, minGap)) {
       return;
     }
 
-    const mustSpawn = this.levelsSinceLastSpawn >= enemyMaxDryLevels(levelY, this.startY);
+    const mustSpawn =
+      inWave || this.levelsSinceLastSpawn >= enemyMaxDryLevels(levelY, this.startY);
     if (!mustSpawn && Math.random() >= chance) {
       return;
     }

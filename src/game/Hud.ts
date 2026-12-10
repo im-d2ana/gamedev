@@ -9,6 +9,9 @@ export class Hud {
   private readonly pauseOverlay: Phaser.GameObjects.Rectangle;
   private readonly pauseText: Phaser.GameObjects.Text;
   private readonly pauseHint: Phaser.GameObjects.Text;
+  private shieldIcon!: Phaser.GameObjects.Image;
+  private shieldBarBack!: Phaser.GameObjects.Rectangle;
+  private shieldBar!: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene, isMobile = false, onTogglePause?: () => void) {
     this.scene = scene;
@@ -52,6 +55,7 @@ export class Hud {
 
     this.updateScore(0);
     this.createHearts(width);
+    this.createShieldIndicator();
 
     if (isMobile && onTogglePause) {
       const pauseButton = scene.add
@@ -251,6 +255,19 @@ export class Hud {
     }
   }
 
+  showShield(): void {
+    this.setShieldVisible(true);
+    this.updateShield(1);
+  }
+
+  hideShield(): void {
+    this.setShieldVisible(false);
+  }
+
+  updateShield(ratio: number): void {
+    this.shieldBar.setScale(Phaser.Math.Clamp(ratio, 0, 1), 1);
+  }
+
   setStatus(text: string): void {
     this.statusText.setText(text);
   }
@@ -294,6 +311,46 @@ export class Hud {
       .on('pointerdown', onClick);
 
     this.addPanelText(x, y, label, '20px', '#ffffff', true);
+  }
+
+  private setShieldVisible(visible: boolean): void {
+    this.shieldIcon.setVisible(visible);
+    this.shieldBarBack.setVisible(visible);
+    this.shieldBar.setVisible(visible);
+  }
+
+  // иконка щита и полоска оставшегося времени под счётом
+  private createShieldIndicator(): void {
+    const size = config.TILE_SIZE * config.SPRITE_SCALE;
+    const barX = config.HUD_MARGIN + size + config.SHIELD_HUD_GAP;
+    const centerY = config.SHIELD_HUD_Y + size / 2;
+
+    this.shieldIcon = this.scene.add
+      .image(
+        config.HUD_MARGIN,
+        config.SHIELD_HUD_Y,
+        config.TILE_SHEET_KEY,
+        config.SHIELD_BUTTON_IDLE_FRAME,
+      )
+      .setOrigin(0, 0)
+      .setScale(config.SPRITE_SCALE)
+      .setDepth(100)
+      .setScrollFactor(0);
+
+    this.shieldBarBack = this.scene.add
+      .rectangle(barX, centerY, config.SHIELD_BAR_WIDTH, config.SHIELD_BAR_HEIGHT, 0x161236)
+      .setOrigin(0, 0.5)
+      .setStrokeStyle(2, 0xffffff, 0.4)
+      .setDepth(100)
+      .setScrollFactor(0);
+
+    this.shieldBar = this.scene.add
+      .rectangle(barX, centerY, config.SHIELD_BAR_WIDTH, config.SHIELD_BAR_HEIGHT, config.SHIELD_COLOR)
+      .setOrigin(0, 0.5)
+      .setDepth(101)
+      .setScrollFactor(0);
+
+    this.hideShield();
   }
 
   // жизни: полное сердце — жизнь есть, пустое — потеряна (теряются справа налево)
