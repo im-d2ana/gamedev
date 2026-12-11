@@ -21,7 +21,10 @@ export const ASSETS_PATH = 'assets/kenney-pixel-platformer';
 export const PLAYER_FRAME = 4;
 // первые кадры пар: зелёный, синий, розовый, жёлтый, бежевый
 export const SKIN_FRAMES: readonly number[] = [0, 2, 4, 6, 9];
-export const SKIN_REGISTRY_KEY = 'skinFrame';
+// цена скинов в монетах (очках), порядок как в SKIN_FRAMES; 0 — бесплатный скин (розовый)
+export const SKIN_PRICES: readonly number[] = [100, 250, 0, 600, 1500];
+export const SKIN_LOCKED_ALPHA = 0.45;
+export const COIN_FRAME = 151;
 export const SKIN_PREVIEW_SCALE = 3;
 export const SKIN_CARD_SIZE = 84;
 export const SKIN_CARD_STEP = 110;
@@ -183,7 +186,7 @@ export const RESPAWN_RING_MS = 450;
 export const SHIELD_BUTTON_IDLE_FRAME = 148;
 export const SHIELD_BUTTON_PRESSED_FRAME = 149;
 export const SHIELD_START_PHASE = 3;
-export const SHIELD_CHANCE = 0.15;
+export const SHIELD_CHANCE = 0.3;
 export const SHIELD_MIN_GAP = 1500;
 export const SHIELD_DURATION_MS = 8000;
 export const SHIELD_WARNING_MS = 2000;

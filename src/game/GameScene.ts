@@ -9,6 +9,7 @@ import { Springs } from './Springs';
 import { Shields } from './Shields';
 import { track } from './Analytics';
 import { submitRecord } from './Record';
+import { addCoins, getSelectedSkin } from './Shop';
 
 export class GameScene extends Phaser.Scene {
   private static attempt = 0;
@@ -293,8 +294,7 @@ export class GameScene extends Phaser.Scene {
     );
     const startY = config.START_Y + (this.scale.height - config.GAME_HEIGHT) - config.PLAYER_SIZE;
 
-    const skinFrame =
-      (this.registry.get(config.SKIN_REGISTRY_KEY) as number | undefined) ?? config.PLAYER_FRAME;
+    const skinFrame = getSelectedSkin();
 
     this.player = this.add
       .sprite(startX, startY, config.CHARACTER_SHEET_KEY, skinFrame)
@@ -697,6 +697,8 @@ export class GameScene extends Phaser.Scene {
       shields: this.shieldsCollected,
     });
     this.deactivateShield();
+    // очки попытки становятся монетами для покупки скинов
+    addCoins(this.score);
     this.saveRecord();
     this.invulnerableTimer?.remove(false);
     this.invulnerableTimer = null;
