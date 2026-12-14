@@ -91,10 +91,14 @@ export class GameScene extends Phaser.Scene {
       .setTileScale(config.SPRITE_SCALE);
 
     this.createClouds(height);
-    this.hud = new Hud(this, this.isMobile, () => {
-      if (!this.gameOver) {
-        this.togglePause();
-      }
+    this.hud = new Hud(this, this.isMobile, {
+      onTogglePause: () => {
+        if (!this.gameOver) {
+          this.togglePause();
+        }
+      },
+      onRestart: () => this.restartFromPause(),
+      onMenu: () => this.leaveToMenu(),
     });
 
     this.createPlayer();
@@ -766,5 +770,23 @@ export class GameScene extends Phaser.Scene {
       score: this.score,
     });
     this.scene.restart();
+  }
+
+  // «Играть заново» из меню паузы: без события restart, ведь game_over не было
+  private restartFromPause(): void {
+    if (this.gameOver || !this.isPaused) {
+      return;
+    }
+    // сначала снимаем паузу, чтобы флаги физики, таймеров и твинов не перешли в новую попытку
+    this.togglePause();
+    this.scene.restart();
+  }
+
+  private leaveToMenu(): void {
+    if (this.gameOver || !this.isPaused) {
+      return;
+    }
+    this.togglePause();
+    this.scene.start('MenuScene');
   }
 }

@@ -1,78 +1,46 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
 
+export interface HudActions {
+  onTogglePause: () => void;
+  onRestart: () => void;
+  onMenu: () => void;
+}
+
 export class Hud {
   private readonly scene: Phaser.Scene;
   private scoreDigits: Phaser.GameObjects.Image[] = [];
   private hearts: Phaser.GameObjects.Image[] = [];
   private readonly statusText: Phaser.GameObjects.Text;
   private readonly pauseOverlay: Phaser.GameObjects.Rectangle;
-  private readonly pauseText: Phaser.GameObjects.Text;
-  private readonly pauseHint: Phaser.GameObjects.Text;
+  private readonly pauseItems: Phaser.GameObjects.Components.Visible[] = [];
   private shieldIcon!: Phaser.GameObjects.Image;
   private shieldBarBack!: Phaser.GameObjects.Rectangle;
   private shieldBar!: Phaser.GameObjects.Rectangle;
 
-  constructor(scene: Phaser.Scene, isMobile = false, onTogglePause?: () => void) {
+  constructor(scene: Phaser.Scene, isMobile: boolean, actions: HudActions) {
     this.scene = scene;
     const { width, height } = scene.scale;
     const compact = width < 700;
 
-    const controlHint = isMobile
-      ? 'Удерживай левый или правый край экрана'
-      : '← → или A D — движение   |   P или Esc — пауза';
-    const jumpHint = isMobile
-      ? 'Двигайся влево-вправо и попадай на платформы!'
-      : 'Двигайся влево-вправо и попадай на платформы!';
-
-    scene.add
-      .text(width / 2, 20, controlHint, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: compact ? '14px' : '16px',
-        color: '#e2e8f0',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-        align: 'center',
-        wordWrap: { width: width - 48 },
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(100)
-      .setScrollFactor(0);
-
-    scene.add
-      .text(width / 2, 44, jumpHint, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: compact ? '14px' : '16px',
-        color: '#e2e8f0',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-        align: 'center',
-        wordWrap: { width: width - 48 },
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(100)
-      .setScrollFactor(0);
-
+    this.createScoreCoin();
     this.updateScore(0);
     this.createHearts(width);
     this.createShieldIndicator();
 
-    if (isMobile && onTogglePause) {
-      const pauseButton = scene.add
-        .text(width - config.HUD_MARGIN, 66, 'ПАУЗА', {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '14px',
-          color: '#e2e8f0',
-          stroke: config.HUD_STROKE_COLOR,
-          strokeThickness: config.HUD_STROKE_THICKNESS,
-        })
-        .setOrigin(1, 0)
-        .setDepth(100)
-        .setScrollFactor(0)
-        .setInteractive({ useHandCursor: true });
-
-      pauseButton.on('pointerdown', () => onTogglePause());
-    }
+    scene.add
+      .text(width - config.HUD_MARGIN, 66, 'МЕНЮ', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        color: '#e2e8f0',
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.HUD_STROKE_THICKNESS,
+      })
+      .setOrigin(1, 0)
+      .setDepth(100)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => actions.onTogglePause());
 
     this.statusText = scene.add
       .text(width / 2, height / 2, '', {
@@ -88,6 +56,7 @@ export class Hud {
       .setDepth(100)
       .setScrollFactor(0);
 
+    // затемнение перехватывает нажатия, чтобы под панелью ничего не нажималось
     this.pauseOverlay = scene.add
       .rectangle(
         width / 2,
@@ -99,38 +68,10 @@ export class Hud {
       )
       .setDepth(190)
       .setScrollFactor(0)
-      .setVisible(false);
+      .setVisible(false)
+      .setInteractive();
 
-    if (isMobile && onTogglePause) {
-      this.pauseOverlay.setInteractive();
-      this.pauseOverlay.on('pointerdown', () => onTogglePause());
-    }
-
-    this.pauseText = scene.add
-      .text(width / 2, height / 2 - 20, 'ПАУЗА', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '56px',
-        color: '#ffffff',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.PAUSE_TITLE_STROKE_THICKNESS,
-      })
-      .setOrigin(0.5)
-      .setDepth(200)
-      .setScrollFactor(0)
-      .setVisible(false);
-
-    this.pauseHint = scene.add
-      .text(width / 2, height / 2 + 40, isMobile ? 'Нажми на экран — продолжить' : 'P или Esc — продолжить', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '20px',
-        color: '#e2e8f0',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-      })
-      .setOrigin(0.5)
-      .setDepth(200)
-      .setScrollFactor(0)
-      .setVisible(false);
+    this.createPauseMenu(isMobile, actions);
   }
 
   // экран конца игры: результат и два выбора — сыграть снова или вернуться в меню
@@ -218,7 +159,7 @@ export class Hud {
     while (this.scoreDigits.length < digits.length) {
       const digit = this.scene.add
         .image(
-          config.HUD_MARGIN + this.scoreDigits.length * step,
+          config.HUD_MARGIN + (this.scoreDigits.length + 1) * step,
           config.HUD_MARGIN,
           config.TILE_SHEET_KEY,
           config.DIGIT_FIRST_FRAME,
@@ -274,8 +215,62 @@ export class Hud {
 
   setPaused(paused: boolean): void {
     this.pauseOverlay.setVisible(paused);
-    this.pauseText.setVisible(paused);
-    this.pauseHint.setVisible(paused);
+    this.pauseItems.forEach((item) => item.setVisible(paused));
+  }
+
+  private createScoreCoin(): void {
+    this.scene.add
+      .image(config.HUD_MARGIN, config.HUD_MARGIN, config.TILE_SHEET_KEY, config.COIN_FRAME)
+      .setOrigin(0, 0)
+      .setScale(config.SPRITE_SCALE)
+      .setDepth(100)
+      .setScrollFactor(0);
+  }
+
+  // меню паузы: инструкция по управлению и три кнопки
+  private createPauseMenu(isMobile: boolean, actions: HudActions): void {
+    const { width, height } = this.scene.scale;
+    const cx = width / 2;
+    const cy = height / 2;
+    const panelWidth = Math.min(width - 40, config.PAUSE_PANEL_MAX_WIDTH);
+    const depth = 200;
+
+    const controlsText = isMobile
+      ? 'Нажми и держи левую или правую половину экрана — движение\nПрыжок автоматический'
+      : '← → или A D — движение\nP или Esc — пауза\nПрыжок автоматический';
+
+    const panel = this.scene.add
+      .rectangle(cx, cy, panelWidth, config.PAUSE_PANEL_HEIGHT, 0x161236, 0.92)
+      .setStrokeStyle(4, 0xffffff, 0.4)
+      .setDepth(195)
+      .setScrollFactor(0);
+
+    const title = this.addPanelText(cx, cy - 180, 'МЕНЮ', '30px', '#facc15', true, depth);
+
+    const controls = this.scene.add
+      .text(cx, cy - 130, controlsText, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '18px',
+        color: '#f1f5f9',
+        stroke: config.HUD_STROKE_COLOR,
+        strokeThickness: config.HUD_STROKE_THICKNESS,
+        align: 'center',
+        lineSpacing: 6,
+        wordWrap: { width: panelWidth - 40 },
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(depth)
+      .setScrollFactor(0);
+
+    this.pauseItems.push(
+      panel,
+      title,
+      controls,
+      ...this.addButton(cx, cy + 20, 'ПРОДОЛЖИТЬ', 0x22c55e, actions.onTogglePause, depth),
+      ...this.addButton(cx, cy + 90, 'ИГРАТЬ ЗАНОВО', 0xf59e0b, actions.onRestart, depth),
+      ...this.addButton(cx, cy + 160, 'В ГЛАВНОЕ МЕНЮ', 0x3b82f6, actions.onMenu, depth),
+    );
+    this.pauseItems.forEach((item) => item.setVisible(false));
   }
 
   private addPanelText(
@@ -285,8 +280,9 @@ export class Hud {
     fontSize: string,
     color: string,
     bold = false,
-  ): void {
-    this.scene.add
+    depth = 212,
+  ): Phaser.GameObjects.Text {
+    return this.scene.add
       .text(x, y, text, {
         fontFamily: 'system-ui, sans-serif',
         fontSize,
@@ -297,20 +293,28 @@ export class Hud {
         align: 'center',
       })
       .setOrigin(0.5)
-      .setDepth(212)
+      .setDepth(depth)
       .setScrollFactor(0);
   }
 
-  private addButton(x: number, y: number, label: string, color: number, onClick: () => void): void {
-    this.scene.add
+  private addButton(
+    x: number,
+    y: number,
+    label: string,
+    color: number,
+    onClick: () => void,
+    depth = 212,
+  ): [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text] {
+    const button = this.scene.add
       .rectangle(x, y, 260, 50, color)
       .setStrokeStyle(3, 0x161236)
-      .setDepth(212)
+      .setDepth(depth)
       .setScrollFactor(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', onClick);
 
-    this.addPanelText(x, y, label, '20px', '#ffffff', true);
+    const text = this.addPanelText(x, y, label, '20px', '#ffffff', true, depth);
+    return [button, text];
   }
 
   private setShieldVisible(visible: boolean): void {
