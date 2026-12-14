@@ -37,6 +37,7 @@ export const BACKGROUND_FRAME = 16;
 export const BACKGROUND_PARALLAX = 0.3;
 
 export const PLAYER_FRAME = 4;
+export const PLAYER_LEGS_KICK_MS = 200;
 export const ENEMY_FRAME = 8;
 export const DIAMOND_FRAME = 67;
 export const SPRING_IDLE_FRAME = 107;

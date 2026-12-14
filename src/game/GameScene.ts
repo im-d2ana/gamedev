@@ -14,6 +14,8 @@ export class GameScene extends Phaser.Scene {
   private static attempt = 0;
 
   private player!: Phaser.GameObjects.Sprite;
+  private skinFrame: number = config.PLAYER_FRAME;
+  private legsKickUntilMs = 0;
   private platforms!: Platforms;
   private enemies!: Enemies;
   private diamonds!: Diamonds;
@@ -52,7 +54,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    // пиксельная графика без сглаживания
     this.textures.get(config.TILE_SHEET_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.textures.get(config.CHARACTER_SHEET_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.textures.get(config.BACKGROUND_SHEET_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -75,6 +76,7 @@ export class GameScene extends Phaser.Scene {
     this.shieldTimer = null;
     this.shieldAura = null;
     this.shieldsCollected = 0;
+    this.legsKickUntilMs = 0;
 
     this.cameras.main.setScroll(0, 0);
     this.cameras.main.setRoundPixels(true);
@@ -183,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     playerBody.setVelocityY(-config.JUMP_SPEED);
+    this.kickLegs();
     this.lastPlatformType = platform.getData('disappearing') ? 'disappearing' : 'solid';
 
     if (platform.getData('used')) {
@@ -219,6 +222,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.handleMovement();
+    this.animateLegs();
     this.enemies.update();
     this.updateCamera();
     this.background.tilePositionY = this.cameras.main.scrollY * config.BACKGROUND_PARALLAX;
@@ -304,10 +308,10 @@ export class GameScene extends Phaser.Scene {
     );
     const startY = config.START_Y + (this.scale.height - config.GAME_HEIGHT) - config.PLAYER_SIZE;
 
-    const skinFrame = getSelectedSkin();
+    this.skinFrame = getSelectedSkin();
 
     this.player = this.add
-      .sprite(startX, startY, config.CHARACTER_SHEET_KEY, skinFrame)
+      .sprite(startX, startY, config.CHARACTER_SHEET_KEY, this.skinFrame)
       .setScale(config.SPRITE_SCALE)
       .setDepth(config.DEPTH_PLAYER);
 
@@ -318,6 +322,15 @@ export class GameScene extends Phaser.Scene {
     body.setSize(config.PLAYER_SIZE / config.SPRITE_SCALE, config.PLAYER_SIZE / config.SPRITE_SCALE);
     body.setAllowGravity(true);
     body.setCollideWorldBounds(false);
+  }
+
+  private kickLegs(): void {
+    this.legsKickUntilMs = this.time.now + config.PLAYER_LEGS_KICK_MS;
+  }
+
+  private animateLegs(): void {
+    const legsApart = this.time.now < this.legsKickUntilMs;
+    this.player.setFrame(this.skinFrame + (legsApart ? 1 : 0));
   }
 
   private updateCamera(): void {
@@ -434,6 +447,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     playerBody.setVelocityY(-config.SPRING_JUMP_SPEED);
+    this.kickLegs();
     this.springs.trigger(spring);
     this.grantInvulnerability(config.SPRING_INVULNERABLE_MS);
     this.flashPlayer(config.SPRING_FLASH_COLOR, config.SPRING_FLASH_MS);
@@ -626,7 +640,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(config.HIT_SHAKE_MS, config.HIT_SHAKE_INTENSITY);
   }
 
-  // эффект от возвращения после падения
+  // эффект после падения
   private playRespawnEffect(): void {
     this.flashPlayer(config.RESPAWN_FLASH_COLOR, config.RESPAWN_FLASH_MS);
 
