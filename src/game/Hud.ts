@@ -17,11 +17,16 @@ export class Hud {
   private shieldIcon!: Phaser.GameObjects.Image;
   private shieldBarBack!: Phaser.GameObjects.Rectangle;
   private shieldBar!: Phaser.GameObjects.Rectangle;
+  private readonly heartFullTextureKey: string;
+  private readonly heartEmptyTextureKey: string;
 
   constructor(scene: Phaser.Scene, isMobile: boolean, actions: HudActions) {
     this.scene = scene;
     const { width, height } = scene.scale;
     const compact = width < 700;
+
+    this.heartFullTextureKey = this.ensureHeartTexture(config.HEART_FULL_TEXTURE_KEY, config.HEART_FULL_FRAME);
+    this.heartEmptyTextureKey = this.ensureHeartTexture(config.HEART_EMPTY_TEXTURE_KEY, config.HEART_EMPTY_FRAME);
 
     this.createScoreCoin();
     this.updateScore(0);
@@ -179,7 +184,7 @@ export class Hud {
 
   updateHearts(lives: number): void {
     this.hearts.forEach((heart, index) => {
-      heart.setFrame(index < lives ? config.HEART_FULL_FRAME : config.HEART_EMPTY_FRAME);
+      this.applyHeartTexture(heart, index < lives);
     });
   }
 
@@ -357,6 +362,39 @@ export class Hud {
     this.hideShield();
   }
 
+  private applyHeartTexture(heart: Phaser.GameObjects.Image, full: boolean): void {
+    const key = full ? this.heartFullTextureKey : this.heartEmptyTextureKey;
+    if (key === config.TILE_SHEET_KEY) {
+      heart.setTexture(key, full ? config.HEART_FULL_FRAME : config.HEART_EMPTY_FRAME);
+    } else {
+      heart.setTexture(key);
+    }
+  }
+
+  // вырезаем кадр сердца с прозрачным отступом 1 px: при увеличении сердца (нецелый масштаб)
+  // WebGL иначе цепляет пиксели соседних тайлов атласа и рисует серую кайму
+  private ensureHeartTexture(textureKey: string, frame: number): string {
+    if (this.scene.textures.exists(textureKey)) {
+      return textureKey;
+    }
+
+    const size = config.TILE_SIZE + config.HEART_TEXTURE_PADDING * 2;
+    const canvas = this.scene.textures.createCanvas(textureKey, size, size);
+    if (!canvas) {
+      return config.TILE_SHEET_KEY;
+    }
+
+    canvas.drawFrame(
+      config.TILE_SHEET_KEY,
+      frame,
+      config.HEART_TEXTURE_PADDING,
+      config.HEART_TEXTURE_PADDING,
+    );
+    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+
+    return textureKey;
+  }
+
   // жизни: полное сердце — жизнь есть, пустое — потеряна (теряются справа налево)
   private createHearts(width: number): void {
     const size = config.TILE_SIZE * config.SPRITE_SCALE;
@@ -370,8 +408,8 @@ export class Hud {
         .image(
           startX + index * (size + config.HEART_GAP) + size / 2,
           config.HUD_MARGIN + size / 2,
-          config.TILE_SHEET_KEY,
-          config.HEART_FULL_FRAME,
+          this.heartFullTextureKey,
+          this.heartFullTextureKey === config.TILE_SHEET_KEY ? config.HEART_FULL_FRAME : undefined,
         )
         .setScale(config.SPRITE_SCALE)
         .setDepth(100)

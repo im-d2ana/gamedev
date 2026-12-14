@@ -161,6 +161,9 @@ export const PLAYER_LIVES = 3;
 export const HEART_FULL_FRAME = 44;
 export const HEART_EMPTY_FRAME = 46;
 export const HEART_GAP = 4;
+export const HEART_FULL_TEXTURE_KEY = 'heart-full';
+export const HEART_EMPTY_TEXTURE_KEY = 'heart-empty';
+export const HEART_TEXTURE_PADDING = 1;
 export const HUD_MARGIN = 24;
 export const DIGIT_FIRST_FRAME = 170;
 
