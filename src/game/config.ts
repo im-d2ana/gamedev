@@ -1,11 +1,8 @@
 import Phaser from 'phaser';
-
 import * as gameConfig from './GameConfig';
-import { isMobileDevice } from './GameConfig';
 import { GameScene } from './GameScene';
 import { MenuScene } from './MenuScene';
 
-// на телефоне контейнер занимает весь видимый экран, иначе режим FIT оставляет полосы цвета фона
 function measureMobileViewport(parentId: string): { width: number; height: number } {
   document.body.style.margin = '0';
   document.body.style.padding = '0';
@@ -15,7 +12,6 @@ function measureMobileViewport(parentId: string): { width: number; height: numbe
   if (parent) {
     parent.style.width = '100vw';
     parent.style.height = '100vh';
-    // dvh учитывает адресную строку браузера; если не поддерживается, остаётся 100vh
     parent.style.height = '100dvh';
 
     const rect = parent.getBoundingClientRect();
@@ -28,7 +24,7 @@ function measureMobileViewport(parentId: string): { width: number; height: numbe
 }
 
 function resolveDimensions(parentId: string): { width: number; height: number } {
-  if (!isMobileDevice()) {
+  if (!gameConfig.isMobileDevice()) {
     return { width: gameConfig.GAME_WIDTH, height: gameConfig.GAME_HEIGHT };
   }
 
@@ -48,7 +44,7 @@ function resolveDimensions(parentId: string): { width: number; height: number } 
 export function createGame(parent: string): Phaser.Game {
   const { width, height } = resolveDimensions(parent);
 
-  const config: Phaser.Types.Core.GameConfig = {
+  const phaserConfig: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
 
     parent,
@@ -56,7 +52,7 @@ export function createGame(parent: string): Phaser.Game {
     width,
     height,
 
-    backgroundColor: '#0f172a',
+    backgroundColor: gameConfig.BACKGROUND_COLOR,
 
     scene: [MenuScene, GameScene],
 
@@ -65,7 +61,7 @@ export function createGame(parent: string): Phaser.Game {
       arcade: {
         gravity: {
           x: 0,
-          y: 900,
+          y: gameConfig.GRAVITY_Y,
         },
         fixedStep: false,
         debug: false,
@@ -78,5 +74,5 @@ export function createGame(parent: string): Phaser.Game {
     },
   };
 
-  return new Phaser.Game(config);
+  return new Phaser.Game(phaserConfig);
 }

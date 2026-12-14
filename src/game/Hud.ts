@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
+import { ensurePaddedTexture, textStyle } from './Utils';
 
 export interface HudActions {
   onTogglePause: () => void;
@@ -23,10 +24,18 @@ export class Hud {
   constructor(scene: Phaser.Scene, isMobile: boolean, actions: HudActions) {
     this.scene = scene;
     const { width, height } = scene.scale;
-    const compact = width < 700;
+    const compact = width < config.COMPACT_WIDTH;
 
-    this.heartFullTextureKey = this.ensureHeartTexture(config.HEART_FULL_TEXTURE_KEY, config.HEART_FULL_FRAME);
-    this.heartEmptyTextureKey = this.ensureHeartTexture(config.HEART_EMPTY_TEXTURE_KEY, config.HEART_EMPTY_FRAME);
+    this.heartFullTextureKey = ensurePaddedTexture(
+      scene,
+      config.HEART_FULL_TEXTURE_KEY,
+      config.HEART_FULL_FRAME,
+    );
+    this.heartEmptyTextureKey = ensurePaddedTexture(
+      scene,
+      config.HEART_EMPTY_TEXTURE_KEY,
+      config.HEART_EMPTY_FRAME,
+    );
 
     this.createScoreCoin();
     this.updateScore(0);
@@ -34,34 +43,32 @@ export class Hud {
     this.createShieldIndicator();
 
     scene.add
-      .text(width - config.HUD_MARGIN, 66, 'МЕНЮ', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '18px',
-        color: '#e2e8f0',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-      })
+      .text(
+        width - config.HUD_MARGIN,
+        config.HUD_MENU_BUTTON_Y,
+        'МЕНЮ',
+        textStyle(18, config.TEXT_COLOR_LIGHT),
+      )
       .setOrigin(1, 0)
-      .setDepth(100)
+      .setDepth(config.HUD_DEPTH)
       .setScrollFactor(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => actions.onTogglePause());
 
     this.statusText = scene.add
-      .text(width / 2, height / 2, '', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: compact ? '26px' : '32px',
-        color: '#ffffff',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-        align: 'center',
-        wordWrap: { width: width - 48 },
-      })
+      .text(
+        width / 2,
+        height / 2,
+        '',
+        textStyle(compact ? 26 : 32, config.TEXT_COLOR_WHITE, {
+          align: 'center',
+          wrapWidth: width - config.SCREEN_TEXT_MARGIN,
+        }),
+      )
       .setOrigin(0.5)
-      .setDepth(100)
+      .setDepth(config.HUD_DEPTH)
       .setScrollFactor(0);
 
-    // затемнение перехватывает нажатия, чтобы под панелью ничего не нажималось
     this.pauseOverlay = scene.add
       .rectangle(
         width / 2,
@@ -71,7 +78,7 @@ export class Hud {
         config.PAUSE_OVERLAY_COLOR,
         config.PAUSE_OVERLAY_ALPHA,
       )
-      .setDepth(190)
+      .setDepth(config.PAUSE_OVERLAY_DEPTH)
       .setScrollFactor(0)
       .setVisible(false)
       .setInteractive();
@@ -79,84 +86,86 @@ export class Hud {
     this.createPauseMenu(isMobile, actions);
   }
 
-  // экран конца игры: результат и два выбора — сыграть снова или вернуться в меню
+  // экран конца игры
   showGameOver(message: string, score: number, onRestart: () => void, onMenu: () => void): void {
     const { width, height } = this.scene.scale;
-    const panelWidth = Math.min(width - 40, 460);
+    const cx = width / 2;
+    const cy = height / 2;
+    const panelWidth = Math.min(width - config.PANEL_MARGIN, config.PANEL_MAX_WIDTH);
 
     this.scene.add
-      .rectangle(width / 2, height / 2, width, height, config.PAUSE_OVERLAY_COLOR, 0.72)
-      .setDepth(210)
+      .rectangle(cx, cy, width, height, config.PAUSE_OVERLAY_COLOR, config.GAME_OVER_OVERLAY_ALPHA)
+      .setDepth(config.GAME_OVER_OVERLAY_DEPTH)
       .setScrollFactor(0)
       .setInteractive();
 
     this.scene.add
-      .rectangle(width / 2, height / 2, panelWidth, 330, 0x161236, 0.92)
-      .setStrokeStyle(4, 0xffffff, 0.4)
-      .setDepth(211)
+      .rectangle(
+        cx,
+        cy,
+        panelWidth,
+        config.GAME_OVER_PANEL_HEIGHT,
+        config.UI_DARK_COLOR,
+        config.UI_PANEL_ALPHA,
+      )
+      .setStrokeStyle(config.PANEL_STROKE, config.UI_BORDER_COLOR, config.UI_BORDER_ALPHA)
+      .setDepth(config.GAME_OVER_PANEL_DEPTH)
       .setScrollFactor(0);
 
-    this.addPanelText(width / 2, height / 2 - 110, message, '30px', '#facc15', true);
-    this.addPanelText(width / 2, height / 2 - 50, `Результат: ${score} очков`, '22px', '#f1f5f9');
-    this.addButton(width / 2, height / 2 + 30, 'ИГРАТЬ СНОВА', 0x22c55e, onRestart);
-    this.addButton(width / 2, height / 2 + 100, 'В МЕНЮ', 0x3b82f6, onMenu);
+    const [restartY, menuY] = config.GAME_OVER_BUTTON_OFFSETS_Y;
+
+    this.addPanelText(cx, cy + config.GAME_OVER_TITLE_OFFSET_Y, message, 30, config.TEXT_COLOR_ACCENT, true);
+    this.addPanelText(
+      cx,
+      cy + config.GAME_OVER_SCORE_OFFSET_Y,
+      `Результат: ${score} очков`,
+      22,
+      config.TEXT_COLOR_PANEL,
+    );
+    this.addButton(cx, cy + restartY, 'ИГРАТЬ СНОВА', config.BUTTON_GREEN, onRestart);
+    this.addButton(cx, cy + menuY, 'В МЕНЮ', config.BUTTON_BLUE, onMenu);
   }
 
-  // праздничное уведомление о новом общем рекорде: надпись и конфетти поверх экрана конца игры
+  // уведомление о новом общем рекорде
   celebrateRecord(): void {
     const { width, height } = this.scene.scale;
 
     const banner = this.scene.add
-      .text(width / 2, height / 2 - config.RECORD_BANNER_OFFSET_Y, 'НОВЫЙ РЕКОРД!', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '36px',
-        fontStyle: 'bold',
-        color: '#facc15',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.PAUSE_TITLE_STROKE_THICKNESS,
-      })
+      .text(
+        width / 2,
+        height / 2 - config.RECORD_BANNER_OFFSET_Y,
+        'НОВЫЙ РЕКОРД!',
+        textStyle(36, config.TEXT_COLOR_ACCENT, {
+          bold: true,
+          strokeThickness: config.PAUSE_TITLE_STROKE_THICKNESS,
+        }),
+      )
       .setOrigin(0.5)
-      .setDepth(230)
+      .setDepth(config.RECORD_BANNER_DEPTH)
       .setScrollFactor(0)
       .setScale(0);
 
-    // надпись вылетает с отскоком, затем пульсирует
     this.scene.tweens.add({
       targets: banner,
       scale: 1,
       duration: config.RECORD_BANNER_POP_MS,
       ease: 'Back.easeOut',
       onComplete: () => {
-        this.scene.tweens.add({ targets: banner, scale: 1.1, duration: 400, yoyo: true, repeat: -1 });
+        this.scene.tweens.add({
+          targets: banner,
+          scale: config.RECORD_BANNER_PULSE_SCALE,
+          duration: config.RECORD_BANNER_PULSE_MS,
+          yoyo: true,
+          repeat: -1,
+        });
       },
     });
 
     for (let i = 0; i < config.RECORD_CONFETTI_COUNT; i++) {
-      const piece = this.scene.add
-        .rectangle(
-          Phaser.Math.Between(0, width),
-          -20,
-          10,
-          14,
-          Phaser.Utils.Array.GetRandom([...config.RECORD_CONFETTI_COLORS]),
-        )
-        .setDepth(225)
-        .setScrollFactor(0)
-        .setAngle(Phaser.Math.Between(0, 360));
-
-      this.scene.tweens.add({
-        targets: piece,
-        x: piece.x + Phaser.Math.Between(-80, 80),
-        y: height + 20,
-        angle: piece.angle + Phaser.Math.Between(-360, 360),
-        duration: Phaser.Math.Between(1200, 2400),
-        delay: Phaser.Math.Between(0, 600),
-        onComplete: () => piece.destroy(),
-      });
+      this.dropConfetti(width, height);
     }
   }
 
-  // очки рисуются цифрами из набора; новые цифры добавляются, когда число становится длиннее
   updateScore(score: number): void {
     const digits = String(score);
     const step = config.TILE_SIZE * config.SPRITE_SCALE;
@@ -171,7 +180,7 @@ export class Hud {
         )
         .setOrigin(0, 0)
         .setScale(config.SPRITE_SCALE)
-        .setDepth(100)
+        .setDepth(config.HUD_DEPTH)
         .setScrollFactor(0);
 
       this.scoreDigits.push(digit);
@@ -188,7 +197,6 @@ export class Hud {
     });
   }
 
-  // при любой потере жизни потерянное сердце на мгновение увеличивается
   popLostHeart(lostIndex: number): void {
     const lostHeart = this.hearts[lostIndex];
     if (lostHeart) {
@@ -223,58 +231,102 @@ export class Hud {
     this.pauseItems.forEach((item) => item.setVisible(paused));
   }
 
+  private dropConfetti(width: number, height: number): void {
+    const piece = this.scene.add
+      .rectangle(
+        Phaser.Math.Between(0, width),
+        -config.RECORD_CONFETTI_MARGIN,
+        config.RECORD_CONFETTI_WIDTH,
+        config.RECORD_CONFETTI_HEIGHT,
+        Phaser.Utils.Array.GetRandom([...config.RECORD_CONFETTI_COLORS]),
+      )
+      .setDepth(config.RECORD_CONFETTI_DEPTH)
+      .setScrollFactor(0)
+      .setAngle(Phaser.Math.Between(0, config.RECORD_CONFETTI_SPIN));
+
+    this.scene.tweens.add({
+      targets: piece,
+      x: piece.x + Phaser.Math.Between(-config.RECORD_CONFETTI_DRIFT, config.RECORD_CONFETTI_DRIFT),
+      y: height + config.RECORD_CONFETTI_MARGIN,
+      angle:
+        piece.angle +
+        Phaser.Math.Between(-config.RECORD_CONFETTI_SPIN, config.RECORD_CONFETTI_SPIN),
+      duration: Phaser.Math.Between(config.RECORD_CONFETTI_MIN_MS, config.RECORD_CONFETTI_MAX_MS),
+      delay: Phaser.Math.Between(0, config.RECORD_CONFETTI_MAX_DELAY_MS),
+      onComplete: () => piece.destroy(),
+    });
+  }
+
   private createScoreCoin(): void {
     this.scene.add
       .image(config.HUD_MARGIN, config.HUD_MARGIN, config.TILE_SHEET_KEY, config.COIN_FRAME)
       .setOrigin(0, 0)
       .setScale(config.SPRITE_SCALE)
-      .setDepth(100)
+      .setDepth(config.HUD_DEPTH)
       .setScrollFactor(0);
   }
 
-  // меню паузы: инструкция по управлению и три кнопки
+  // меню паузы
   private createPauseMenu(isMobile: boolean, actions: HudActions): void {
     const { width, height } = this.scene.scale;
     const cx = width / 2;
     const cy = height / 2;
-    const panelWidth = Math.min(width - 40, config.PAUSE_PANEL_MAX_WIDTH);
-    const depth = 200;
+    const panelWidth = Math.min(width - config.PANEL_MARGIN, config.PANEL_MAX_WIDTH);
+    const depth = config.PAUSE_CONTENT_DEPTH;
 
     const controlsText = isMobile
-      ? 'Нажми и держи левую или правую половину экрана — движение\nПрыжок автоматический'
+      ? 'Зажимай края экрана\nПопадай на платформы\nПрыжок автоматический'
       : '← → или A D — движение\nP или Esc — пауза\nПрыжок автоматический';
 
     const panel = this.scene.add
-      .rectangle(cx, cy, panelWidth, config.PAUSE_PANEL_HEIGHT, 0x161236, 0.92)
-      .setStrokeStyle(4, 0xffffff, 0.4)
-      .setDepth(195)
+      .rectangle(
+        cx,
+        cy,
+        panelWidth,
+        config.PAUSE_PANEL_HEIGHT,
+        config.UI_DARK_COLOR,
+        config.UI_PANEL_ALPHA,
+      )
+      .setStrokeStyle(config.PANEL_STROKE, config.UI_BORDER_COLOR, config.UI_BORDER_ALPHA)
+      .setDepth(config.PAUSE_PANEL_DEPTH)
       .setScrollFactor(0);
 
-    const title = this.addPanelText(cx, cy - 180, 'МЕНЮ', '30px', '#facc15', true, depth);
+    const title = this.addPanelText(
+      cx,
+      cy + config.PAUSE_TITLE_OFFSET_Y,
+      'МЕНЮ',
+      30,
+      config.TEXT_COLOR_ACCENT,
+      true,
+      depth,
+    );
 
     const controls = this.scene.add
-      .text(cx, cy - 130, controlsText, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '18px',
-        color: '#f1f5f9',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-        align: 'center',
-        lineSpacing: 6,
-        wordWrap: { width: panelWidth - 40 },
-      })
+      .text(
+        cx,
+        cy + config.PAUSE_CONTROLS_OFFSET_Y,
+        controlsText,
+        textStyle(18, config.TEXT_COLOR_PANEL, {
+          align: 'center',
+          lineSpacing: 6,
+          wrapWidth: panelWidth - config.PANEL_MARGIN,
+        }),
+      )
       .setOrigin(0.5, 0)
       .setDepth(depth)
       .setScrollFactor(0);
 
-    this.pauseItems.push(
-      panel,
-      title,
-      controls,
-      ...this.addButton(cx, cy + 20, 'ПРОДОЛЖИТЬ', 0x22c55e, actions.onTogglePause, depth),
-      ...this.addButton(cx, cy + 90, 'ИГРАТЬ ЗАНОВО', 0xf59e0b, actions.onRestart, depth),
-      ...this.addButton(cx, cy + 160, 'В ГЛАВНОЕ МЕНЮ', 0x3b82f6, actions.onMenu, depth),
-    );
+    const buttons: [string, number, () => void][] = [
+      ['ПРОДОЛЖИТЬ', config.BUTTON_GREEN, actions.onTogglePause],
+      ['ИГРАТЬ ЗАНОВО', config.BUTTON_ORANGE, actions.onRestart],
+      ['В ГЛАВНОЕ МЕНЮ', config.BUTTON_BLUE, actions.onMenu],
+    ];
+
+    this.pauseItems.push(panel, title, controls);
+    buttons.forEach(([label, color, onClick], index) => {
+      const offsetY = config.PAUSE_BUTTON_OFFSETS_Y[index];
+      this.pauseItems.push(...this.addButton(cx, cy + offsetY, label, color, onClick, depth));
+    });
     this.pauseItems.forEach((item) => item.setVisible(false));
   }
 
@@ -282,21 +334,13 @@ export class Hud {
     x: number,
     y: number,
     text: string,
-    fontSize: string,
+    fontSize: number,
     color: string,
     bold = false,
-    depth = 212,
+    depth: number = config.GAME_OVER_CONTENT_DEPTH,
   ): Phaser.GameObjects.Text {
     return this.scene.add
-      .text(x, y, text, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize,
-        fontStyle: bold ? 'bold' : 'normal',
-        color,
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-        align: 'center',
-      })
+      .text(x, y, text, textStyle(fontSize, color, { bold, align: 'center' }))
       .setOrigin(0.5)
       .setDepth(depth)
       .setScrollFactor(0);
@@ -308,17 +352,17 @@ export class Hud {
     label: string,
     color: number,
     onClick: () => void,
-    depth = 212,
+    depth: number = config.GAME_OVER_CONTENT_DEPTH,
   ): [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text] {
     const button = this.scene.add
-      .rectangle(x, y, 260, 50, color)
-      .setStrokeStyle(3, 0x161236)
+      .rectangle(x, y, config.BUTTON_WIDTH, config.BUTTON_HEIGHT, color)
+      .setStrokeStyle(config.BUTTON_STROKE, config.UI_DARK_COLOR)
       .setDepth(depth)
       .setScrollFactor(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', onClick);
 
-    const text = this.addPanelText(x, y, label, '20px', '#ffffff', true, depth);
+    const text = this.addPanelText(x, y, label, 20, config.TEXT_COLOR_WHITE, true, depth);
     return [button, text];
   }
 
@@ -343,20 +387,32 @@ export class Hud {
       )
       .setOrigin(0, 0)
       .setScale(config.SPRITE_SCALE)
-      .setDepth(100)
+      .setDepth(config.HUD_DEPTH)
       .setScrollFactor(0);
 
     this.shieldBarBack = this.scene.add
-      .rectangle(barX, centerY, config.SHIELD_BAR_WIDTH, config.SHIELD_BAR_HEIGHT, 0x161236)
+      .rectangle(
+        barX,
+        centerY,
+        config.SHIELD_BAR_WIDTH,
+        config.SHIELD_BAR_HEIGHT,
+        config.UI_DARK_COLOR,
+      )
       .setOrigin(0, 0.5)
-      .setStrokeStyle(2, 0xffffff, 0.4)
-      .setDepth(100)
+      .setStrokeStyle(config.SHIELD_BAR_BORDER, config.UI_BORDER_COLOR, config.UI_BORDER_ALPHA)
+      .setDepth(config.HUD_DEPTH)
       .setScrollFactor(0);
 
     this.shieldBar = this.scene.add
-      .rectangle(barX, centerY, config.SHIELD_BAR_WIDTH, config.SHIELD_BAR_HEIGHT, config.SHIELD_COLOR)
+      .rectangle(
+        barX,
+        centerY,
+        config.SHIELD_BAR_WIDTH,
+        config.SHIELD_BAR_HEIGHT,
+        config.SHIELD_COLOR,
+      )
       .setOrigin(0, 0.5)
-      .setDepth(101)
+      .setDepth(config.HUD_DEPTH + 1)
       .setScrollFactor(0);
 
     this.hideShield();
@@ -371,31 +427,7 @@ export class Hud {
     }
   }
 
-  // вырезаем кадр сердца с прозрачным отступом 1 px: при увеличении сердца (нецелый масштаб)
-  // WebGL иначе цепляет пиксели соседних тайлов атласа и рисует серую кайму
-  private ensureHeartTexture(textureKey: string, frame: number): string {
-    if (this.scene.textures.exists(textureKey)) {
-      return textureKey;
-    }
-
-    const size = config.TILE_SIZE + config.HEART_TEXTURE_PADDING * 2;
-    const canvas = this.scene.textures.createCanvas(textureKey, size, size);
-    if (!canvas) {
-      return config.TILE_SHEET_KEY;
-    }
-
-    canvas.drawFrame(
-      config.TILE_SHEET_KEY,
-      frame,
-      config.HEART_TEXTURE_PADDING,
-      config.HEART_TEXTURE_PADDING,
-    );
-    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
-
-    return textureKey;
-  }
-
-  // жизни: полное сердце — жизнь есть, пустое — потеряна (теряются справа налево)
+  // жизни
   private createHearts(width: number): void {
     const size = config.TILE_SIZE * config.SPRITE_SCALE;
     const total = config.PLAYER_LIVES * size + (config.PLAYER_LIVES - 1) * config.HEART_GAP;
@@ -412,7 +444,7 @@ export class Hud {
           this.heartFullTextureKey === config.TILE_SHEET_KEY ? config.HEART_FULL_FRAME : undefined,
         )
         .setScale(config.SPRITE_SCALE)
-        .setDepth(100)
+        .setDepth(config.HUD_DEPTH)
         .setScrollFactor(0);
 
       this.hearts.push(heart);

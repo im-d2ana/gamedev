@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import * as config from './GameConfig';
-
-const DIAMOND_TEXTURE_KEY = 'diamond';
-const DIAMOND_TEXTURE_PADDING = 1;
+import { ensurePaddedTexture, removeSpritesBelow, showPopup } from './Utils';
 
 export class Diamonds {
   readonly group: Phaser.Physics.Arcade.Group;
@@ -12,7 +10,7 @@ export class Diamonds {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.group = scene.physics.add.group();
-    this.textureKey = this.ensureTexture();
+    this.textureKey = ensurePaddedTexture(scene, config.DIAMOND_TEXTURE_KEY, config.DIAMOND_FRAME);
   }
 
   spawn(levelY: number, platformXs: number[]): void {
@@ -25,12 +23,12 @@ export class Diamonds {
     const halfFloat = config.DIAMOND_FLOAT_OFFSET / 2;
 
     const diamond = (
-      this.textureKey === DIAMOND_TEXTURE_KEY
+      this.textureKey === config.DIAMOND_TEXTURE_KEY
         ? this.scene.add.sprite(x, y + halfFloat, this.textureKey)
         : this.scene.add.sprite(x, y + halfFloat, config.TILE_SHEET_KEY, config.DIAMOND_FRAME)
     )
       .setScale(config.SPRITE_SCALE)
-      .setDepth(6);
+      .setDepth(config.DEPTH_PICKUP);
 
     this.group.add(diamond);
 
@@ -58,63 +56,19 @@ export class Diamonds {
     this.scene.tweens.killTweensOf(diamond);
     this.group.remove(diamond, true, true);
 
-    const popup = this.scene.add
-      .text(x, y, `+${config.DIAMOND_BONUS_SCORE}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '20px',
-        color: '#38bdf8',
-        stroke: config.HUD_STROKE_COLOR,
-        strokeThickness: config.HUD_STROKE_THICKNESS,
-      })
-      .setOrigin(0.5)
-      .setDepth(50);
-
-    this.scene.tweens.add({
-      targets: popup,
-      y: y - config.DIAMOND_POPUP_RISE,
-      alpha: 0,
-      duration: config.DIAMOND_POPUP_MS,
-      onComplete: () => popup.destroy(),
-    });
+    showPopup(
+      this.scene,
+      x,
+      y,
+      `+${config.DIAMOND_BONUS_SCORE}`,
+      config.DIAMOND_POPUP_COLOR,
+      config.DIAMOND_POPUP_FONT_SIZE,
+      config.DIAMOND_POPUP_RISE,
+      config.DIAMOND_POPUP_MS,
+    );
   }
 
   removeBelow(limitY: number): void {
-    const outdated: Phaser.GameObjects.Sprite[] = [];
-
-    for (const child of this.group.children.values()) {
-      const diamond = child as Phaser.GameObjects.Sprite;
-      if (diamond.y > limitY) {
-        outdated.push(diamond);
-      }
-    }
-
-    outdated.forEach((diamond) => {
-      this.scene.tweens.killTweensOf(diamond);
-      this.group.remove(diamond, true, true);
-    });
-  }
-
-  // вырезаем кадр алмаза в отдельную текстуру с прозрачным отступом 1 px,
-  // чтобы при плавном движении WebGL не цеплял пиксели соседних тайлов из атласа
-  private ensureTexture(): string {
-    if (this.scene.textures.exists(DIAMOND_TEXTURE_KEY)) {
-      return DIAMOND_TEXTURE_KEY;
-    }
-
-    const size = config.TILE_SIZE + DIAMOND_TEXTURE_PADDING * 2;
-    const canvas = this.scene.textures.createCanvas(DIAMOND_TEXTURE_KEY, size, size);
-    if (!canvas) {
-      return config.TILE_SHEET_KEY;
-    }
-
-    canvas.drawFrame(
-      config.TILE_SHEET_KEY,
-      config.DIAMOND_FRAME,
-      DIAMOND_TEXTURE_PADDING,
-      DIAMOND_TEXTURE_PADDING,
-    );
-    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
-
-    return DIAMOND_TEXTURE_KEY;
+    removeSpritesBelow(this.scene, this.group, limitY);
   }
 }

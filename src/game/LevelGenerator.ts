@@ -2,8 +2,6 @@ import Phaser from 'phaser';
 
 import * as config from './GameConfig';
 
-const PAIR_LAYOUT_ATTEMPTS = 10;
-
 export class LevelGenerator {
   private readonly width: number;
   private previousLevelXs: number[] = [];
@@ -47,7 +45,7 @@ export class LevelGenerator {
   private buildReachablePositions(count: number): number[] {
     let best: number[] = [];
 
-    for (let retry = 0; retry < PAIR_LAYOUT_ATTEMPTS; retry++) {
+    for (let retry = 0; retry < config.LEVEL_PAIR_LAYOUT_ATTEMPTS; retry++) {
       const attemptPositions: number[] = [];
       const anchors = Phaser.Utils.Array.Shuffle([...this.previousLevelXs]);
 
@@ -67,8 +65,6 @@ export class LevelGenerator {
       }
     }
 
-    // если при тесном расположении у краёв какая-то ветка не влезла с полным боковым зазором,
-    // добавляем для неё платформу с минимальным неперекрывающимся зазором, чтобы не создавать тупик
     if (best.length < this.previousLevelXs.length) {
       for (const anchor of this.previousLevelXs) {
         const alreadyCovered = best.some(

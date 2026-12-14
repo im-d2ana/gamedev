@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 
 import * as config from './GameConfig';
+import { removeSpritesBelow } from './Utils';
 import {
   enemyChance,
   enemyMaxDryLevels,
@@ -21,7 +22,7 @@ export class Enemies {
     this.startY = config.START_Y + (scene.scale.height - config.GAME_HEIGHT);
   }
 
-  // волна врагов: на ближайших уровнях враги идут плотнее (запускается вместе с кнопкой щита)
+  // волна врагов
   startWave(levels: number): void {
     this.waveLevelsLeft = levels;
   }
@@ -88,22 +89,10 @@ export class Enemies {
   }
 
   removeBelow(limitY: number): void {
-    const outdated: Phaser.GameObjects.Sprite[] = [];
-
-    for (const child of this.group.children.values()) {
-      const enemy = child as Phaser.GameObjects.Sprite;
-
-      if (enemy.y > limitY) {
-        outdated.push(enemy);
-      }
-    }
-
-    outdated.forEach((enemy) => {
-      this.group.remove(enemy, true, true);
-    });
+    removeSpritesBelow(this.scene, this.group, limitY);
   }
 
-  // ставит врага рядом с платформой, чтобы его патруль пересекал подлёт к ней, а не пустой край экрана
+  // ставит врага рядом с платформой
   private pickSpawnX(platformXs: number[]): number | null {
     const minOffset = config.PLATFORM_WIDTH / 2 + config.ENEMY_RADIUS;
     const maxOffset = config.PLATFORM_WIDTH / 2 + config.ENEMY_PATROL_RANGE;
@@ -147,13 +136,12 @@ export class Enemies {
     const enemy = this.scene.add
       .sprite(x, y, config.CHARACTER_SHEET_KEY, config.ENEMY_FRAME)
       .setScale(config.SPRITE_SCALE)
-      .setDepth(5);
+      .setDepth(config.DEPTH_ENEMY);
 
     this.group.add(enemy);
 
     const body = enemy.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    // размер тела задаётся в пикселях исходного кадра, поэтому делим на масштаб
     body.setSize((config.ENEMY_RADIUS * 2) / config.SPRITE_SCALE, (config.ENEMY_RADIUS * 2) / config.SPRITE_SCALE);
     body.setVelocityX(this.speed(phase));
 
@@ -165,6 +153,6 @@ export class Enemies {
   }
 
   private speed(phase: number): number {
-    return phase >= 3 ? config.ENEMY_SPEED * config.PHASE_3_ENEMY_SPEED_MULTIPLIER : config.ENEMY_SPEED;
+    return phase >= config.FINAL_PHASE ? config.ENEMY_SPEED * config.PHASE_3_ENEMY_SPEED_MULTIPLIER : config.ENEMY_SPEED;
   }
 }

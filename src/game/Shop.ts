@@ -1,29 +1,24 @@
 import * as config from './GameConfig';
 
-// очки попыток копятся как монеты; кошелёк, купленные и выбранный скины лежат в localStorage браузера
-const COINS_KEY = 'platformJump.coins';
-const SKINS_KEY = 'platformJump.skins';
-const SELECTED_KEY = 'platformJump.skin';
-
 let coins = readCoins();
 const owned = readOwnedSkins();
 let selected = readSelectedSkin();
 
 function readCoins(): number {
   try {
-    const value = Number(localStorage.getItem(COINS_KEY));
+    const value = Number(localStorage.getItem(config.SHOP_COINS_KEY));
     return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
   } catch {
     return 0;
   }
 }
 
-// бесплатные скины (цена 0) принадлежат игроку всегда
+// бесплатные скины принадлежат игроку всегда
 function readOwnedSkins(): Set<number> {
   const skins = new Set<number>(config.SKIN_FRAMES.filter((frame) => skinPrice(frame) === 0));
 
   try {
-    const raw = localStorage.getItem(SKINS_KEY);
+    const raw = localStorage.getItem(config.SHOP_SKINS_KEY);
     const parsed: unknown = raw === null ? [] : JSON.parse(raw);
     if (Array.isArray(parsed)) {
       for (const value of parsed) {
@@ -41,7 +36,7 @@ function readOwnedSkins(): Set<number> {
 
 function readSelectedSkin(): number {
   try {
-    const raw = localStorage.getItem(SELECTED_KEY);
+    const raw = localStorage.getItem(config.SHOP_SELECTED_KEY);
     if (raw !== null) {
       const value = Number(raw);
       if (owned.has(value)) {
@@ -55,12 +50,12 @@ function readSelectedSkin(): number {
   return config.PLAYER_FRAME;
 }
 
-// если браузер не даёт писать в хранилище (например, приватный режим), игра работает, но без сохранения
+// если браузер не даёт писать в хранилище, игра работает без сохранения
 function save(): void {
   try {
-    localStorage.setItem(COINS_KEY, String(coins));
-    localStorage.setItem(SKINS_KEY, JSON.stringify([...owned]));
-    localStorage.setItem(SELECTED_KEY, String(selected));
+    localStorage.setItem(config.SHOP_COINS_KEY, String(coins));
+    localStorage.setItem(config.SHOP_SKINS_KEY, JSON.stringify([...owned]));
+    localStorage.setItem(config.SHOP_SELECTED_KEY, String(selected));
   } catch {
     // ничего не делаем
   }

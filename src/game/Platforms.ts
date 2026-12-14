@@ -97,14 +97,13 @@ export class Platforms {
     const tiles = this.platformTiles(platform);
     const middle = (tiles.length - 1) / 2;
 
-    // в момент прыжка тайлы слегка разъезжаются, проседают и дрожат — видно, что опора треснула
     tiles.forEach((tile, index) => {
       const offsetIndex = index - middle;
       const baseX = tile.x + offsetIndex * config.DISAPPEARING_CRACK_GAP;
       tile
         .setPosition(baseX, tile.y + config.DISAPPEARING_CRACK_SAG)
-        .setAngle(offsetIndex * 4)
-        .setAlpha(0.85);
+        .setAngle(offsetIndex * config.DISAPPEARING_CRACK_ANGLE)
+        .setAlpha(config.DISAPPEARING_CRACK_ALPHA);
 
       this.scene.tweens.add({
         targets: tile,
@@ -161,7 +160,7 @@ export class Platforms {
       this.scene.tweens.add({
         targets: tile,
         x: tile.x + offsetIndex * config.DISAPPEARING_BREAK_SPREAD,
-        y: tile.y + config.DISAPPEARING_BREAK_DROP + (offsetIndex === 0 ? 16 : 0),
+        y: tile.y + config.DISAPPEARING_BREAK_DROP + (offsetIndex === 0 ? config.DISAPPEARING_BREAK_CENTER_DROP : 0),
         angle: offsetIndex * config.DISAPPEARING_BREAK_ANGLE,
         alpha: 0,
         duration: config.DISAPPEARING_BREAK_MS,
@@ -210,7 +209,6 @@ export class Platforms {
   }
 
   private add(x: number, y: number, disappearing: boolean): Phaser.GameObjects.Rectangle {
-    // прозрачный прямоугольник отвечает за физику, картинка рисуется из тайлов отдельно
     const platform = this.scene.add.rectangle(
       x,
       y,
@@ -238,7 +236,7 @@ export class Platforms {
     return platform;
   }
 
-  // картинка платформы: ряд тайлов, верхний край совпадает с верхом физического тела
+  // картинка платформы
   private createPlatformTiles(
     platform: Phaser.GameObjects.Rectangle,
     disappearing: boolean,
